@@ -5,6 +5,7 @@ import { api, game, useColl } from "../game.ts";
 import { Avatar } from "../chat/Chat.tsx";
 import { ContextMenu, type MenuItem } from "../ui/ContextMenu.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { MercadoModal } from "./MercadoModal.tsx";
 import { ShareModal } from "./ShareModal.tsx";
 import { ui, useViewPage } from "./ui.ts";
 import type { Page } from "../../shared/types.ts";
@@ -32,8 +33,10 @@ export function TopBar() {
   const addPage = () => {
     const p = blankPage(`Página ${sorted.length + 1}`, (sorted[sorted.length - 1]?.order ?? 0) + 1);
     api.create("pages", p);
-    ui.set({ viewPageId: p.id });
+    // abre as opções da página nova: o mestre escolhe a região (mercado) logo de cara
+    ui.set({ viewPageId: p.id, sideTab: "page", sideCollapsed: false });
   };
+  const [market, setMarket] = useState(false);
 
   const pageMenu = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
@@ -48,6 +51,8 @@ export function TopBar() {
             if (name?.trim()) api.update("pages", id, { name: name.trim() });
           },
         },
+        // mapa que veio do gerador: reabre o mesmo lugar (com as edições guardadas) para editar e atualizar a página
+        ...(p.source && gm ? [{ label: "Editar mapa no gerador", icon: "wand", onClick: () => ui.set({ generator: p.source!.kind, genPreset: p.source!, genPage: id }) }] : []),
         "sep",
         {
           label: "Excluir página", icon: "trash", danger: true, onClick: () => {
@@ -115,6 +120,9 @@ export function TopBar() {
         </div>
       )}
       {status !== "open" && <span className="chip" style={{ color: "var(--danger)" }}>{status === "connecting" ? "Conectando…" : "Reconectando…"}</span>}
+      <button className="btn small" onClick={() => setMarket(true)} title={view?.regiao ? "Preços e restaurante desta região" : "Esta página não tem região: espaço em branco"}>
+        <Icon name="globe" size={15} /> Mercado
+      </button>
       <div className="player-list">
         {playerList.map((p) => (
           <span key={p.id} onContextMenu={(e) => playerMenu(e, p.id)}>
@@ -128,6 +136,7 @@ export function TopBar() {
         </button>
       )}
       {share && <ShareModal onClose={() => setShare(false)} />}
+      {market && <MercadoModal page={view} gm={gm} onClose={() => setMarket(false)} />}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </div>
   );

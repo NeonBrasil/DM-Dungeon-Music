@@ -1,15 +1,23 @@
 // Estúdio de mapas procedurais (estilo Watabou): escolha o tipo, ajuste, gere, exporte ou mande para a mesa.
 // Mundo interligado: os círculos dourados do mapa (povoados, ruínas, castelo…) abrem o lugar no gerador certo.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { WorldLink } from "../../shared/types.ts";
+import type { MapDoc, WorldLink } from "../../shared/types.ts";
+import { api, useColl } from "../game.ts";
 import { Icon } from "../ui/Icon.tsx";
 import type { Dungeon } from "./dungeon.ts";
 import { useDungeonEditor, type EditorLayer } from "./DungeonEditor.tsx";
+import { packDungeon, unpackDungeon } from "./dungeonEdit.ts";
+import { emptyEdits, isEmpty, mapId, type MapEdits, normalizeEdits } from "./edits.ts";
+import { useMapEditor } from "./MapEditor.tsx";
 import { randomSeed } from "./rng.ts";
-import type { Built, GenKind } from "./types.ts";
+import type { Built, GenKind, Maker } from "./types.ts";
 import { KINDS, type KindDef } from "./kinds.ts";
 
 export interface SendOptions { fog: boolean; light: boolean; marks: boolean; source: WorldLink }
+
+/** Uma versão do mapa editado: objetos/pintura/paredes/textos e (masmorra) as salas e portas. */
+type Version = { e: MapEdits; d: Dungeon | null };
+const fromSaved = (doc: MapDoc | undefined): Version => ({ e: normalizeEdits(doc?.edits), d: doc?.dungeon ? unpackDungeon(doc.dungeon) : null });
 
 type AllParams = Record<string, Record<string, unknown>>;
 /** Parâmetros que dão nome ao lugar: vêm do mapa de cima e não ficam salvos. */
@@ -30,9 +38,12 @@ function withLink(all: AllParams, link: WorldLink | null | undefined): AllParams
   return { ...all, [link.kind]: { ...(all[link.kind] ?? {}), ...p } };
 }
 
-export function GeneratorStudio({ onClose, onSend, initial, preset, from }: {
+export function GeneratorStudio({ onClose, onSend, onUpdate, replacePage, initial, preset, from }: {
   onClose: () => void;
   onSend?: (b: Built, o: SendOptions) => Promise<void>;
+  /** Aberto pela página da mesa: troca a imagem, as paredes e as portas dela pelo mapa editado. */
+  onUpdate?: (b: Built, pageId: string, source: WorldLink) => Promise<void>;
+  replacePage?: string | null;
   initial?: GenKind | null;
   preset?: WorldLink | null;
   from?: WorldLink | null;  // mapa de onde o marcador foi aberto (primeira migalha)
@@ -62,32 +73,89 @@ export function GeneratorStudio({ onClose, onSend, initial, preset, from }: {
     : {};
 
   const genKey = `${kind.id}:${seed}:${JSON.stringify(params)}:${JSON.stringify(naming)}`;
-  const generated = useMemo<Built | null>(() => {
+  const maker = useMemo<Maker | null>(() => {
     try {
       setError("");
-      return kind.build({ ...params, ...naming, seed });
+      return kind.make({ ...params, ...naming, seed });
     } catch (e) {
       console.error(e);
       setError(String((e as Error).message ?? e));
       return null;
     }
   }, [genKey]);
+  const baseTitle = useMemo(() => {
+    try {
+      return maker?.().title ?? "";
+    } catch {
+      return "";
+    }
+  }, [maker]);
 
-  // Edição à mão (masmorra): pilha de versões do mapa gerado; vale enquanto for o mesmo mapa
+  // Edições à mão (todos os geradores): versões do lugar; na mesa ficam guardadas na campanha (coleção "maps",
+  // só do mestre) pelo lugar (gerador + semente + parâmetros), então reabrir pelo marcador ou pela página traz de volta.
+  const persist = !!onSend; // fora da mesa (/gerador) não há campanha
+  const docId = mapId(kind.id, seed, params);
+  const saved = useColl("maps")[docId];
   const [editing, setEditing] = useState(false);
-  const [edits, setEdits] = useState<{ key: string; stack: Dungeon[] } | null>(null);
-  const stack = edits?.key === genKey ? edits.stack : [];
-  const edited = stack[stack.length - 1] ?? null;
-  const built = useMemo(() => (edited && generated?.editable ? generated.editable.rebuild(edited) : generated), [generated, edited]);
-  const editor = useDungeonEditor(
-    editing && generated?.editable ? edited ?? generated.editable.dungeon : null,
-    (next) => setEdits({ key: genKey, stack: [...stack.slice(-49), next] }),
-    stack.length ? () => setEdits({ key: genKey, stack: stack.slice(0, -1) }) : null,
-    () => setEdits(null),
+  const [mode, setMode] = useState<"rooms" | "objects">("rooms");
+  const [hist, setHist] = useState<{ key: string; base: Version; stack: Version[] } | null>(null);
+  // a versão guardada só é lida de novo quando o lugar muda ou o servidor manda outra (não a cada render)
+  const savedBase = useMemo(() => fromSaved(persist ? saved : undefined), [genKey, persist, saved?.updatedAt]);
+  const fresh = hist?.key === genKey ? hist : { key: genKey, base: savedBase, stack: [] as Version[] };
+  const cur = fresh.stack[fresh.stack.length - 1] ?? fresh.base;
+  const changed = fresh.stack.length > 0 || !isEmpty(cur.e) || !!cur.d;
+  const built = useMemo<Built | null>(() => {
+    try {
+      return maker ? maker(cur.e, cur.d ?? undefined) : null;
+    } catch (e) {
+      console.error(e);
+      setError(String((e as Error).message ?? e));
+      return maker?.() ?? null;
+    }
+  }, [maker, cur]);
+  const save = (v: Version) => {
+    if (!persist) return;
+    const empty = isEmpty(v.e) && !v.d;
+    if (empty) {
+      if (saved) api.remove("maps", docId);
+      return;
+    }
+    const doc: MapDoc = {
+      id: docId, kind: kind.id, seed, params: { ...params, ...naming }, label: v.e.title || baseTitle || kind.label,
+      edits: v.e, ...(v.d ? { dungeon: packDungeon(v.d) } : {}), updatedAt: Date.now(),
+    };
+    // o id não entra na atualização (o servidor recusa mudar id)
+    const { id: _id, ...fields } = doc;
+    if (saved) api.update("maps", docId, { ...fields, dungeon: fields.dungeon ?? null });
+    else api.create("maps", doc);
+  };
+  const push = (v: Version) => {
+    setHist({ ...fresh, stack: [...fresh.stack.slice(-49), v] });
+    save(v);
+  };
+  const undo = fresh.stack.length ? () => {
+    const stack = fresh.stack.slice(0, -1);
+    setHist({ ...fresh, stack });
+    save(stack[stack.length - 1] ?? fresh.base);
+  } : null;
+  const discard = () => {
+    setHist({ key: genKey, base: { e: emptyEdits(), d: null }, stack: [] });
+    if (persist && saved) api.remove("maps", docId);
+  };
+  const rooms = !!built?.editable;
+  const roomEditor = useDungeonEditor(
+    editing && rooms && mode === "rooms" ? cur.d ?? built!.editable!.dungeon : null,
+    (next) => push({ e: cur.e, d: next }), undo, discard,
   );
-  /** Gerar outro / mudar parâmetros descarta as edições: confirma antes. */
+  const mapEditor = useMapEditor(
+    editing && built?.edit && (!rooms || mode === "objects") ? built.edit : null,
+    cur.e, { cols: built?.cols ?? 0, rows: built?.rows ?? 0 }, baseTitle,
+    (next) => push({ e: next, d: cur.d }), undo, discard,
+  );
+  const editor = rooms && mode === "rooms" ? roomEditor : mapEditor;
+  /** Fora da mesa as edições não ficam guardadas: gerar outro as perde (confirma antes). */
   const guard = (fn: () => void) => {
-    if (edited && !confirm("Gerar de novo descarta as edições deste mapa. Continuar?")) return;
+    if (!persist && changed && !confirm("Gerar de novo descarta as edições deste mapa. Continuar?")) return;
     fn();
   };
 
@@ -117,6 +185,19 @@ export function GeneratorStudio({ onClose, onSend, initial, preset, from }: {
       a.download = `${built.title.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const update = async () => {
+    if (!built || !onUpdate || !replacePage) return;
+    if (!confirm("Atualizar a página com este mapa? A imagem, as paredes e as portas são trocadas (portas abertas na mesa voltam ao tipo do editor).")) return;
+    setBusy("Atualizando a página…");
+    try {
+      await onUpdate(built, replacePage, here());
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
     } finally {
       setBusy("");
     }
@@ -198,13 +279,19 @@ export function GeneratorStudio({ onClose, onSend, initial, preset, from }: {
             );
           })}
           <button className="btn primary" onClick={() => guard(() => setSeed(randomSeed()))}><Icon name="sparkles" size={16} /> Gerar outro</button>
-          {generated?.editable && (
+          {built?.edit && (
             <>
               <div className="sep" />
               <label className="check">
                 <input type="checkbox" checked={editing} onChange={(e) => setEditing(e.target.checked)} /> <b>Editar mapa</b>
-                {edited && <span className="small muted">({stack.length} {stack.length === 1 ? "edição" : "edições"})</span>}
+                {changed && <span className="small muted">({persist ? "guardado na campanha" : "não guardado fora da mesa"})</span>}
               </label>
+              {editing && rooms && (
+                <div className="seg small">
+                  <button className={mode === "rooms" ? "on" : ""} onClick={() => setMode("rooms")}>Salas e portas</button>
+                  <button className={mode === "objects" ? "on" : ""} onClick={() => setMode("objects")}>Objetos, pintura e textos</button>
+                </div>
+              )}
               {editor.panel}
             </>
           )}
@@ -214,12 +301,12 @@ export function GeneratorStudio({ onClose, onSend, initial, preset, from }: {
           {onSend && (
             <>
               <div className="sep" />
-              {kind.battlemap && (
+              {kind.battlemap && !!built?.rooms && (
                 <label className="check small"><input type="checkbox" checked={fog} onChange={(e) => setFog(e.target.checked)} /> Começar coberto pela névoa</label>
               )}
-              {kind.battlemap && (
-                <label className="check small" title="Paredes e portas já vêm prontas; jogadores veem só o que os tokens deles enxergam">
-                  <input type="checkbox" checked={light} onChange={(e) => setLight(e.target.checked)} /> Iluminação dinâmica (paredes e portas)
+              {kind.battlemap && !!built?.walls && (
+                <label className="check small" title={kind.id === "wild" ? "Árvores, pedras grandes, ruínas e tendas bloqueiam a vista e o caminho; jogadores veem só o que os tokens deles enxergam" : "Paredes e portas já vêm prontas; jogadores veem só o que os tokens deles enxergam"}>
+                  <input type="checkbox" checked={light} onChange={(e) => setLight(e.target.checked)} /> Iluminação dinâmica ({kind.id === "wild" ? "árvores, pedras e ruínas" : "paredes e portas"})
                 </label>
               )}
               {!!built?.links?.length && (
@@ -227,7 +314,13 @@ export function GeneratorStudio({ onClose, onSend, initial, preset, from }: {
                   <input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> Criar locais automáticos (marcadores dourados)
                 </label>
               )}
-              <button className="btn primary" onClick={send} disabled={!built || !!busy}><Icon name="send" size={16} /> Enviar para a mesa</button>
+              {replacePage && onUpdate && (
+                <>
+                  <button className="btn primary" onClick={update} disabled={!built || !!busy}><Icon name="refresh" size={16} /> Atualizar a página</button>
+                  <span className="small muted">Troca a imagem, as paredes e as portas da página de onde você abriu o gerador. Tokens, desenhos e notas ficam.</span>
+                </>
+              )}
+              <button className={`btn ${replacePage && onUpdate ? "" : "primary"}`} onClick={send} disabled={!built || !!busy}><Icon name="send" size={16} /> Enviar para a mesa</button>
               <span className="small muted">Cria uma página nova. {kind.battlemap ? "Números, armadilhas e portas secretas vão para a camada do mestre; a descrição vira um texto só seu." : ""}</span>
             </>
           )}
@@ -348,7 +441,8 @@ function Preview({ built, gm, fitKey, editor, onOpen }: {
           {editor.overlay(cell)}
         </svg>
       )}
-      {cell > 0 && built?.links?.map((l, i) => (
+      {/* editando, os marcadores somem: ficam em cima das vilas e lugares e engoliriam o clique */}
+      {cell > 0 && !editor && built?.links?.map((l, i) => (
         <button
           key={i}
           className="gen-link"

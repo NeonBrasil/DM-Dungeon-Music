@@ -91,6 +91,7 @@ function TemplateOptions({ page }: { page: Page }) {
   return (
     <>
       <Seg<TemplateType> value={type} options={(Object.keys(TPL_NAMES) as TemplateType[]).map((k) => [k, TPL_NAMES[k]])} onChange={(v) => ui.set({ tplType: v })} />
+      <span className="muted small">Comece o arrasto sobre um token: o molde sai do centro dele. Alt = ponto livre.</span>
       {mine.length > 0 && (
         <button className="btn small" onClick={() => group(() => mine.forEach((g) => act.remove("graphics", g.id)))}>
           Apagar {role === "gm" ? "todos os" : "meus"} moldes ({mine.length})

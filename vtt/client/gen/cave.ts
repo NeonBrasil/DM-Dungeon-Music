@@ -8,7 +8,8 @@ import type { Prop } from "./dungeon.ts";
 import { caveName, Deck } from "./names.ts";
 import { Noise } from "./noise.ts";
 import { Rng } from "./rng.ts";
-import type { Built } from "./types.ts";
+import { addedOf, editedList, finish, type MapEdits, paintedCells } from "./edits.ts";
+import type { Built, Maker } from "./types.ts";
 
 export type CaveSize = "small" | "medium" | "large";
 export interface CaveOpts { seed: string; size: CaveSize; style: StyleName; water: boolean; open: number; name?: string }
@@ -427,8 +428,60 @@ function chamberRects(cells: number[], cols: number): Rect[] {
   return out;
 }
 
-export function buildCave(o: CaveOpts): Built {
+const CAVE_PALETTE: { k: Prop["kind"]; label: string; r: number }[] = [
+  { k: "statue", label: "Estalagmite", r: 0.5 }, { k: "rubble", label: "Escombros", r: 0.5 }, { k: "bones", label: "Ossos", r: 0.5 },
+  { k: "chest", label: "Baú", r: 0.5 }, { k: "barrel", label: "Barril", r: 0.5 }, { k: "crate", label: "Caixa", r: 0.5 },
+  { k: "brazier", label: "Braseiro", r: 0.5 }, { k: "altar", label: "Altar", r: 0.75 }, { k: "well", label: "Poço", r: 0.75 },
+  { k: "pit", label: "Fosso", r: 0.75 }, { k: "cage", label: "Jaula", r: 0.75 }, { k: "table", label: "Mesa", r: 0.75 },
+  { k: "stairsDown", label: "Escada para baixo", r: 0.75 }, { k: "stairsUp", label: "Escada para cima", r: 0.75 },
+];
+
+export function makeCave(o: CaveOpts): Maker {
   const c = generateCave(o);
+  return (e) => builtCave(c, o, e);
+}
+
+export function buildCave(o: CaveOpts): Built {
+  return makeCave(o)();
+}
+
+/** Objeto da caverna para o editor: raio = metade do lado maior; em pé (vertical) = 90°. */
+const propInfo = (p: Prop) => ({ k: p.kind, x: p.x, y: p.y, r: Math.max(p.w, p.h) / 2, a: p.vertical ? Math.PI / 2 : 0 });
+const propFrom = (src: Prop | null, k: Prop["kind"], x: number, y: number, r: number, a: number): Prop => {
+  const base = src ? Math.max(src.w, src.h) / 2 : 0.5;
+  const s = r / base;
+  const vertical = Math.abs(Math.sin(a)) > 0.7;
+  return { kind: k, x, y, w: (src?.w ?? 1) * s, h: (src?.h ?? 1) * s, ...(vertical ? { vertical: true } : {}) };
+};
+
+function builtCave(c0: Cave, o: CaveOpts, e?: MapEdits): Built {
+  const props = editedList(c0.props, "p", e, propInfo);
+  const extra = addedOf(e, CAVE_PALETTE.map((p) => p.k));
+  let c = c0;
+  if (e) {
+    // pincel: muda o piso e a água de verdade (as paredes saem do contorno do piso)
+    const floor = new Uint8Array(c0.floor);
+    const water = new Uint8Array(c0.water);
+    for (const { x, y, m } of paintedCells(e)) {
+      if (x < 0 || y < 0 || x >= c0.cols || y >= c0.rows) continue;
+      const i = y * c0.cols + x;
+      floor[i] = m === "rocha" ? 0 : 1;
+      water[i] = m === "agua" ? 1 : 0;
+    }
+    const base = (p: Prop) => propInfo(p);
+    c = {
+      ...c0,
+      title: e.title?.trim() || c0.title,
+      floor, water,
+      props: [
+        ...props.map(({ o: ob, src }) => {
+          const b = base(src);
+          return ob.x === b.x && ob.y === b.y && ob.r === b.r && ob.a === b.a ? src : propFrom(src, src.kind, ob.x, ob.y, ob.r, ob.a);
+        }),
+        ...extra.map((a) => propFrom(null, a.k as Prop["kind"], a.x, a.y, a.r, a.a)),
+      ],
+    };
+  }
   const notes = [c.title, "", c.hook, "", ...c.chambers.map((ch) => `${ch.num}. Câmara. ${ch.text}`)].join("\n");
   // paredes para a iluminação: contorno do piso simplificado
   const walls: number[] = [];
@@ -442,7 +495,7 @@ export function buildCave(o: CaveOpts): Built {
       walls.push(a[0], a[1], b[0], b[1]);
     }
   }
-  return {
+  const built: Built = {
     walls,
     title: c.title,
     notes,
@@ -455,4 +508,12 @@ export function buildCave(o: CaveOpts): Built {
     rooms: c.chambers.map((ch) => chamberRects(ch.cells, c.cols)),
     gmLabels: c.chambers.map((ch) => ({ x: ch.cx, y: ch.cy, text: String(ch.num), color: "#ffd24a" })),
   };
+  const S = STYLES[o.style];
+  return finish(built, e, {
+    objects: [...props.map(({ o: ob }) => ob), ...extra],
+    palette: CAVE_PALETTE,
+    materials: ["chao", "agua", "rocha"],
+    nativePaint: true,
+    rotate: true,
+  }, { fill: S.text, halo: S.floor });
 }

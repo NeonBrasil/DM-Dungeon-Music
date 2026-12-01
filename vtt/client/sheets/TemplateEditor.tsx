@@ -14,6 +14,7 @@ const TYPES: [FieldType, string][] = [
   ["text", "Texto"], ["number", "Número"], ["textarea", "Texto longo"], ["checkbox", "Caixa"],
   ["resource", "Recurso (atual/máx.)"], ["attribute", "Atributo (valor + mod.)"], ["skill", "Perícia"],
   ["computed", "Calculado"], ["roll", "Botão de rolagem"], ["list", "Lista (tabela)"],
+  ["body", "Boneco do corpo"], ["scar", "Botão de cicatriz (lista cicatrizes)"],
 ];
 const COL_TYPES: [FieldType, string][] = [["text", "Texto"], ["number", "Número"], ["checkbox", "Caixa"], ["roll", "Rolagem"]];
 

@@ -1,9 +1,10 @@
 // Estado do criador Nightfall e conversão para os dados da ficha (e de volta, para atualizar depois).
 import {
-  ATTRS, CLASSES, ERAS, ORIGINS, RACES, allTraits, baseCa, destinyMax, findByName, hpMax, manaMax, mod, sumEffects, totalPoints,
+  ATTRS, CLASSES, ERAS, ORIGINS, RACES, allTraits, baseCa, classBan, destinyMax, findByName, hpMax, manaMax, mod, sumEffects, totalPoints,
   trainBonus, traitLine, xpNext, type Attr,
 } from "./rules.ts";
 import { NATIONS, factionName } from "./world.ts";
+import { bodyData } from "../../shared/body.ts";
 
 type Row = Record<string, unknown>;
 
@@ -54,7 +55,7 @@ export function newState(): NfState {
 export function pickRace(s: NfState, raca: string): NfState {
   const r = RACES[raca];
   if (!r) return s;
-  return { ...s, raca, atributos: { ...r.base }, classe: r.proibidas.includes(s.classe) ? "" : s.classe };
+  return { ...s, raca, atributos: { ...r.base }, classe: classBan(raca, s.classe) ? "" : s.classe };
 }
 
 export function derived(s: NfState) {
@@ -151,6 +152,8 @@ export function toData(s: NfState, prev: Record<string, unknown> = {}): Record<s
     out[`save_${a}_prof`] = cls?.resist.includes(a) ? 1 : 0;
     out[`save_${a}_extra`] = d.fx.res[a];
   }
+  // boneco (fica como estava na ficha) + marcas [ca+1] / [init+1] das cicatrizes
+  Object.assign(out, bodyData(prev.corpo, s.cicatrizes));
   return out;
 }
 

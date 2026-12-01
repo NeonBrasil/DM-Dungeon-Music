@@ -1,5 +1,6 @@
 // Estado de interface da mesa (local a este navegador).
 import type { Layer, Page, TemplateType, WorldLink } from "../../shared/types.ts";
+import type { GenKind } from "../gen/types.ts";
 import { createStore } from "../lib/store.ts";
 import { game, useColl } from "../game.ts";
 
@@ -34,8 +35,9 @@ export const ui = createStore({
   sideTab: "chat" as SideTab,
   sideCollapsed: typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches, // celular começa com o tabuleiro livre
   speakAs: "",                             // id do personagem usado no chat
-  generator: null as null | "dungeon" | "cave" | "city" | "region",
+  generator: null as null | GenKind,
   genPreset: null as WorldLink | null,     // abre o gerador já num lugar (mundo interligado)
+  genPage: null as string | null,          // aberto por "Editar mapa" de uma página: o botão Atualizar troca esta página
 });
 
 /** Centro da visão do tabuleiro em coordenadas do mundo (o Board preenche). */

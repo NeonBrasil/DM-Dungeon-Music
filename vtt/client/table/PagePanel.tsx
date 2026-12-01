@@ -5,6 +5,7 @@ import { api, serverNow, useColl } from "../game.ts";
 import { EditField } from "../ui/EditField.tsx";
 import { WEATHER_LABELS } from "./board/weather.ts";
 import { act } from "./history.ts";
+import { RegiaoSelect } from "./MercadoModal.tsx";
 import { useViewPage } from "./ui.ts";
 
 export function PagePanel() {
@@ -34,6 +35,8 @@ export function PagePanel() {
     <div className="side-scroll">
       <h4 className="section-title" style={{ margin: "0 0 4px" }}>Página</h4>
       <label className="field"><span>Nome</span><EditField value={page.name} onCommit={(v) => up({ name: v || "Página" })} /></label>
+      <label className="field"><span>Região (mercado)</span><RegiaoSelect value={page.regiao ?? ""} onChange={(v) => up({ regiao: v })} /></label>
+      <span className="small muted">Define o que o botão Mercado mostra nesta página. Sem região, é um espaço em branco: não há mercado.</span>
       <div className="row">
         <label className="field grow"><span>Colunas</span>
           <EditField type="number" value={page.cols} onCommit={(v) => up({ cols: Math.round(num(v, 1, 300, page.cols)), fog: "" })} />

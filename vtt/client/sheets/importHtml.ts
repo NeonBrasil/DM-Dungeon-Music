@@ -26,6 +26,16 @@ const key = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").re
 
 const items = (html: string) => [...html.matchAll(/<li>([\s\S]*?)<\/li>/gi)].map((m) => plain(m[1])).filter((s) => s && !s.startsWith("("));
 
+/** Atributo do dano de cada grupo de arma (o sabre usa o maior entre FOR e DES, como o acerto). */
+const DMG_ATTR: Record<string, string> = { atk_sabre: "max(@{for_mod}, @{des_mod})", atk_blaster: "@{des_mod}", atk_corpo: "@{for_mod}" };
+
+/** "Pistola WESTAR-34 (1d8 energia)" → linha de arma com dano; sem o dano entre parênteses, o jogador completa. */
+function weaponRow(text: string, atk: string, label: string): Row {
+  const m = /^(.*?)\s*\((\d+d\d+)\s*([^),]*)(,\s*usa FOR)?\)(.*)$/.exec(text);
+  if (!m) return { name: text, atk: `@{${atk}}`, dmg: "", kind: label };
+  return { name: `${m[1]}${m[5]}`.trim(), atk: `@{${atk}}`, dmg: `${m[2]} + ${m[4] ? "@{for_mod}" : DMG_ATTR[atk]}`, kind: m[3].trim() || label };
+}
+
 const ATTACKS: Record<string, string> = { "sabre de luz": "atk_sabre", blaster: "atk_blaster", "corpo a corpo": "atk_corpo", "uso da forca": "atk_forca" };
 const STORY: Record<string, string> = { aparencia: "aparencia", personalidade: "personalidade", background: "background", historia: "background", objetivos: "objetivos" };
 
@@ -87,7 +97,7 @@ export function parseSheetHtml(html: string): ImportedSheet | null {
       for (const [, label, list] of body.matchAll(/<strong>([^<]+?):?<\/strong><\/p>\s*<ul>([\s\S]*?)<\/ul>/gi)) {
         const g = key(label);
         const atk = g.startsWith("sabre") ? "atk_sabre" : g.startsWith("blaster") ? "atk_blaster" : g.startsWith("corpo") ? "atk_corpo" : "";
-        if (atk) for (const n of items(list)) armas.push({ name: n, atk: `@{${atk}}`, dmg: "", kind: label });
+        if (atk) for (const n of items(list)) armas.push(weaponRow(n, atk, label));
         else if (items(list).length) other.push(`${label}: ${items(list).join(", ")}`);
       }
       data.armas = armas;

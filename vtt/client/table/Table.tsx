@@ -12,7 +12,7 @@ import { TopBar } from "./TopBar.tsx";
 import { TurnTracker } from "./TurnTracker.tsx";
 import { ui, useViewPage, type SideTab } from "./ui.ts";
 import { GeneratorStudio } from "../gen/GeneratorStudio.tsx";
-import { sendToTable } from "../gen/sendToTable.ts";
+import { sendToTable, updatePage } from "../gen/sendToTable.ts";
 import { Journal } from "../sheets/Journal.tsx";
 import { SheetWindow } from "../sheets/SheetWindow.tsx";
 import { HandoutWindow } from "../sheets/HandoutWindow.tsx";
@@ -74,6 +74,7 @@ export function Table() {
   const status = game.use((s) => s.status);
   const generator = ui.use((s) => s.generator);
   const genPreset = ui.use((s) => s.genPreset);
+  const genPage = ui.use((s) => s.genPage);
   const viewPage = useViewPage();
   const sheets = ui.use((s) => s.sheets);
   const audioBlocked = audioPrefs.use((s) => s.blocked);
@@ -111,7 +112,13 @@ export function Table() {
       <Toasts />
       <QueryModal />
       {nightfall && <NightfallCreator id={nightfall.id} initial={nightfall.initial} onClose={() => ui.set({ nightfall: null })} />}
-      {generator && <GeneratorStudio initial={generator} preset={genPreset} from={genPreset ? viewPage?.source : null} onClose={() => ui.set({ generator: null, genPreset: null })} onSend={sendToTable} />}
+      {generator && (
+        <GeneratorStudio
+          initial={generator} preset={genPreset} from={genPreset && !genPage ? viewPage?.source : null}
+          onClose={() => ui.set({ generator: null, genPreset: null, genPage: null })} onSend={sendToTable}
+          replacePage={genPage} onUpdate={updatePage}
+        />
+      )}
     </div>
   );
 }

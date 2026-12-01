@@ -3,7 +3,10 @@
 import { useMemo, useRef, useState } from "react";
 import type { Graphic, Layer } from "../../shared/types.ts";
 import { DRAWING_KINDS } from "../../shared/types.ts";
+import { bodyPlace } from "../../shared/combat.ts";
 import { game, send, useColl } from "../game.ts";
+import { BodyDoll } from "../sheets/BodyDoll.tsx";
+import { findTemplate } from "../sheets/templates.ts";
 import { EditField } from "../ui/EditField.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { cropAndUpload } from "../ui/ImageCrop.tsx";
@@ -114,6 +117,7 @@ export function Inspector() {
   const selected = ui.use((s) => s.selected);
   const graphics = useColl("graphics");
   const characters = useColl("characters");
+  const templates = useColl("templates");
   const players = useColl("players");
   const decks = useColl("decks");
   const role = game.use((s) => s.role);
@@ -309,6 +313,13 @@ export function Inspector() {
             )}
           </div>
           <Conditions g={g} up={up} />
+          {/* token com vida própria ou sem ficha guarda o próprio corpo (com ficha vinculada, o boneco fica na ficha) */}
+          {bodyPlace(ch ? findTemplate(ch.template, templates) : null, !!ch && !g.unlinked, g) === "token" && (
+            <div className="col">
+              <span className="small muted">Corpo deste token</span>
+              <BodyDoll compact body={g.corpo} speed={ch?.data.speed ?? ch?.data.deslocamento} editable onChange={(b) => up({ corpo: b })} />
+            </div>
+          )}
           <AuraAndLight g={g} up={up} gm unit={page.unit} />
         </>
       )}

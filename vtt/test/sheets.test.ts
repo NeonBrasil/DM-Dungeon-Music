@@ -141,3 +141,42 @@ test("importa a página HTML do criador SW e os números batem", async () => {
   assert.match(String(s.data.notes), /Dança: \+1/); // perícia que o modelo não tem não se perde
   assert.equal(parseSheetHtml("<html><body>outra coisa</body></html>"), null);
 });
+
+test("criador SW novo: dano entre parênteses vira dano da arma com o atributo certo", async () => {
+  const { parseSheetHtml } = await import("../client/sheets/importHtml.ts");
+  const list = (title: string, ...li: string[]) => `<p><strong>${title}:</strong></p><ul>${li.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  const html = `<h1>Kel</h1><h2>EQUIPAMENTO</h2>${list("Sabres", "Sabre de luz padrão (uma mão) (1d8 energia) — cristal Azul")}
+    ${list("Blasters", "Pistola WESTAR-34 (1d8 energia)", "Bowcaster Wookiee (1d10 energia, usa FOR)")}${list("Corpo a corpo", "Vibrolâmina (1d6 cinético)")}
+    ${list("Utilitários", "Cabo de Sabre duplo (saberstaff) (sem cristal kyber: a conquistar)")}${list("Créditos", "800 cr sobrando (de 2.000)")}
+    <div class="dados">&lt;&lt;&lt;SWFICHA:v2:e30=&gt;&gt;&gt;</div>`;
+  const s = parseSheetHtml(html)!;
+  assert.deepEqual(s.data.armas, [
+    { name: "Sabre de luz padrão (uma mão) — cristal Azul", atk: "@{atk_sabre}", dmg: "1d8 + max(@{for_mod}, @{des_mod})", kind: "energia" },
+    { name: "Pistola WESTAR-34", atk: "@{atk_blaster}", dmg: "1d8 + @{des_mod}", kind: "energia" },
+    { name: "Bowcaster Wookiee", atk: "@{atk_blaster}", dmg: "1d10 + @{for_mod}", kind: "energia" },
+    { name: "Vibrolâmina", atk: "@{atk_corpo}", dmg: "1d6 + @{for_mod}", kind: "cinético" },
+  ]);
+  assert.match(String(s.data.equipamento), /Cabo de Sabre duplo/);
+  assert.match(String(s.data.equipamento), /Créditos: 800 cr/);
+});
+
+test("ajuda de fórmulas: todo código dos exemplos existe na ficha e vira uma rolagem válida", async () => {
+  const { helpModel } = await import("../client/sheets/formulaHelp.ts");
+  const { roll } = await import("../shared/dice.ts");
+  for (const t of BUILTIN) {
+    const m = helpModel(t);
+    for (const [ex] of m.examples) {
+      for (const [, name] of ex.matchAll(/@\{([^}]+)\}/g)) {
+        const base = name.endsWith("_mod") ? name.slice(0, -4) : name;
+        assert.ok(m.attrs.some((a) => a.id === base) || m.computed.some((c) => c.id === name), `${t.id}: ${ex} usa @{${name}}, que não existe`);
+      }
+      assert.doesNotThrow(() => roll(expand(t, defaultData(t), ex), () => 1), `${t.id}: ${ex}`);
+    }
+  }
+  // Nightfall: a ajuda cita Força, Destreza e Sorte do jeito que o jogador escreve
+  const nf = helpModel(BUILTIN.find((t) => t.id === "nightfall")!);
+  const all = nf.examples.map(([e]) => e).join(" ");
+  assert.match(all, /@\{for_mod\}/);
+  assert.match(all, /@\{sor_mod\}/);
+  assert.ok(nf.attrs.some((a) => a.id === "des"));
+});

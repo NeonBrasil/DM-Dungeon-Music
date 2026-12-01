@@ -1,8 +1,13 @@
 // Compêndio do mestre: bestiário e itens de cada sistema, entregues só ao mestre (/api/compendium/<nome>).
-// D&D 5e vem do SRD 5.1 (scripts/build-srd.ts); Star Wars é escrito à mão neste diretório.
+// D&D 5e vem do SRD 5.1 (scripts/build-srd.ts) mais os blocos desta mesa; Star Wars é escrito à mão neste diretório.
 import fs from "node:fs";
 import path from "node:path";
-import type { Item } from "../../shared/compendium.ts";
+import type { Item, Monster } from "../../shared/compendium.ts";
+import { CULINARIA_ITEMS } from "./culinaria.ts";
+import { DND_BESTIARY } from "./dnd-bestiary.ts";
+import { DND_ITEMS } from "./dnd-items.ts";
+import { withExtraAttacks } from "./extra-attacks.ts";
+import { withMagic } from "./magic-weapons.ts";
 import { DND_POTIONS, SRD_USE } from "./potions.ts";
 import { SW_BESTIARY } from "./sw-bestiary.ts";
 import { SW_ITEMS } from "./sw-items.ts";
@@ -10,13 +15,19 @@ import { SW_ITEMS } from "./sw-items.ts";
 const file = (name: string) => () => fs.readFileSync(path.join(import.meta.dirname, name), "utf8");
 
 const SOURCES: Record<string, () => string> = {
-  "bestiary-dnd": file("bestiary-dnd.json"),
-  // SRD + efeito das poções de cura + poções desta mesa (cura e mana)
-  "items-dnd": () => JSON.stringify([
-    ...(JSON.parse(file("items-dnd.json")()) as Item[]).map((it) => (SRD_USE[it.id] ? { ...it, use: SRD_USE[it.id] } : it)),
-    ...DND_POTIONS,
+  // SRD (na pasta "SRD 5.1", com ataques a mais em algumas criaturas) + criaturas desta mesa
+  "bestiary-dnd": () => JSON.stringify([
+    ...withExtraAttacks((JSON.parse(file("bestiary-dnd.json")()) as Monster[]).map((m) => ({ ...m, group: "SRD 5.1" })), "dnd"),
+    ...DND_BESTIARY,
   ]),
-  "bestiary-sw": () => JSON.stringify(SW_BESTIARY),
+  // SRD + efeito das poções de cura + armas mágicas com bônus e arma-base + poções, armas e ataques desta mesa + culinária de Nightfall
+  "items-dnd": () => JSON.stringify([
+    ...(JSON.parse(file("items-dnd.json")()) as Item[]).map((it) => withMagic(SRD_USE[it.id] ? { ...it, use: SRD_USE[it.id] } : it)),
+    ...DND_POTIONS,
+    ...DND_ITEMS,
+    ...CULINARIA_ITEMS,
+  ]),
+  "bestiary-sw": () => JSON.stringify(withExtraAttacks(SW_BESTIARY, "sw")),
   "items-sw": () => JSON.stringify(SW_ITEMS),
 };
 

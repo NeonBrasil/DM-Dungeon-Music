@@ -9,13 +9,15 @@ import { Deck, dungeonHook, dungeonTitle, roomText, type Theme, type Title } fro
 export type DoorType = "door" | "open" | "ajar" | "locked" | "magic" | "puzzle" | "secret" | "portcullis";
 export type PropKind =
   | "column" | "statue" | "altar" | "fountain" | "well" | "sarcophagus" | "chest" | "barrel" | "crate"
-  | "table" | "bed" | "throne" | "rubble" | "bones" | "stairsDown" | "stairsUp" | "pit" | "brazier" | "shelf" | "cage" | "circle";
+  | "table" | "bed" | "throne" | "rubble" | "bones" | "stairsDown" | "stairsUp" | "pit" | "brazier" | "shelf" | "cage" | "circle"
+  | "pew" | "counter" | "hearth" | "rug"; // interiores (building.ts)
 
 /** Objeto decorativo: centro (x, y) e tamanho (w, h) em células. */
 export interface Prop { kind: PropKind; x: number; y: number; w: number; h: number; vertical?: boolean }
 
 export interface Area {
   id: number;
+  uid?: number; // não muda ao mover/apagar salas: os objetos editados ficam presos à sala certa
   kind: "room" | "corridor";
   x: number; y: number; w: number; h: number;
   cells: [number, number][];

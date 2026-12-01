@@ -42,6 +42,9 @@ const meters = (s: string) => s
   .replace(/(\d+)-foot/g, (_, n: string) => `${m(n)}-meter`)
   .replace(/(\d+)\s*(?:ft\.?|feet|foot)/g, (_, n: string) => `${m(n)} m`);
 
+/** Ataque sem `damage_dice` na API (arma com dano alternativo de duas mãos): usa o 1º dado do texto "Hit: 7 (1d8 + 3)". */
+const hitDice = (desc: string): string | undefined => /Hit:[^.]*?\b\d+ \((\d+d\d+(?: ?[+-] ?\d+)?)\)/.exec(desc)?.[1].replace(/ /g, "");
+
 const SENSE: Record<string, string> = { darkvision: "visão no escuro", blindsight: "percepção às cegas", truesight: "visão verdadeira", tremorsense: "sentido sísmico" };
 
 function cr(v: number): string {
@@ -67,7 +70,8 @@ function monster(m: Any) {
   const ac = (m.armor_class ?? [])[0] ?? {};
   const actions = ((m.actions ?? []) as Any[]).map((a) => {
     const dmg = ((a.damage ?? []) as Any[]).map((d) => d.damage_dice).filter(Boolean).join(" + ");
-    return { name: a.name, desc: meters(a.desc ?? ""), atk: typeof a.attack_bonus === "number" ? a.attack_bonus : undefined, dmg: dmg || undefined };
+    const atk = typeof a.attack_bonus === "number" ? a.attack_bonus : undefined;
+    return { name: a.name, desc: meters(a.desc ?? ""), atk, dmg: dmg || (atk !== undefined ? hitDice(a.desc ?? "") : undefined) || undefined };
   });
   const list = (arr?: Any[]) => (arr ?? []).map((t) => ({ name: t.name, desc: meters(t.desc ?? "") }));
   const join = (arr?: Any[]) => (arr ?? []).map((x) => (typeof x === "string" ? x : x.name)).join(", ");

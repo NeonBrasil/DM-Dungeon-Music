@@ -357,6 +357,12 @@ label.check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .door-type { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
 .door-type i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .door-type.on { border-color: var(--accent); background: var(--panel3); }
+/* editor de mapas: paleta de objetos e de terreno */
+.seg.wrap { display: flex; flex-wrap: wrap; }
+.seg.wrap button { flex: 1 1 30%; }
+.gen-palette { display: flex; flex-wrap: wrap; gap: 4px; }
+.gen-palette .btn { padding: 4px 8px; }
+.gen-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, 0.35); }
 .studio-notes { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 18px 18px 30px; font-family: var(--serif); font-size: 14.5px; }
 .gen-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .gen-tab {
@@ -381,6 +387,18 @@ label.check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .sheet-name { font-family: var(--serif); font-size: 20px; font-weight: 600; padding: 4px 8px; }
 .sheet-sec { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: rgba(255, 255, 255, 0.015); }
 .sheet-sec > h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+.formula-help { font-size: 12.5px; line-height: 1.45; border-color: var(--accent); }
+.formula-help h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+.formula-help h5 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+.formula-help p { margin: 0 0 6px; }
+.formula-help code, .fh-code { font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12px; background: var(--panel3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--text); }
+.fh-code { cursor: pointer; }
+.fh-code:hover { border-color: var(--accent); }
+.fh-table { width: 100%; border-collapse: collapse; }
+.fh-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 2px 6px 4px 0; }
+.fh-table td { padding: 3px 6px 3px 0; border-top: 1px solid var(--line); }
+.fh-list { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.fh-chips { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .sheet-grid { display: grid; gap: 8px; }
 .sf { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); min-width: 0; }
 .sf > span { display: flex; align-items: center; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
@@ -656,3 +674,42 @@ button.nf-chip { cursor: pointer; }
   .nf-detail, .nf-two { grid-template-columns: 1fr; }
   .nf-foot { padding: 10px 12px; }
 }
+
+/* ─── Boneco do corpo (ficha e token) ─────────────────────────────────────── */
+.body-doll { display: flex; gap: 14px; align-items: flex-start; }
+.body-doll svg { width: 120px; flex: none; }
+.body-doll.compact { flex-direction: column; gap: 6px; }
+.body-doll.compact svg { width: 84px; align-self: center; }
+.bd-part { fill: rgba(61, 214, 140, 0.22); stroke: var(--ok); stroke-width: 1.5; cursor: pointer; transition: fill 0.12s; }
+.bd-part:hover { fill: rgba(61, 214, 140, 0.4); }
+.bd-part.st-ferida { fill: rgba(245, 197, 66, 0.4); stroke: #f5c542; }
+.bd-part.st-aleijada { fill: rgba(232, 125, 52, 0.55); stroke: #e87d34; }
+.bd-part.st-perdida { fill: transparent; stroke: var(--danger); stroke-dasharray: 4 3; }
+.bd-part.st-protese { fill: rgba(122, 156, 196, 0.5); stroke: #7a9cc4; }
+.bd-part.sel { stroke: var(--accent); stroke-width: 3; }
+.bd-side { fill: var(--muted); font-size: 9px; text-anchor: middle; pointer-events: none; }
+.bd-side-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.bd-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel2); }
+.bd-chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ok); color: var(--ok); }
+.bd-chip.st-ferida { border-color: #f5c542; color: #f5c542; }
+.bd-chip.st-aleijada { border-color: #e87d34; color: #e87d34; }
+.bd-chip.st-perdida { border-color: var(--danger); color: var(--danger); }
+.bd-chip.st-protese { border-color: #7a9cc4; color: #7a9cc4; }
+.bd-fx { display: flex; flex-wrap: wrap; gap: 4px; }
+.bd-fx span { padding: 2px 8px; border-radius: 6px; background: var(--panel3); }
+.bd-lines { margin: 0; padding-left: 16px; color: var(--muted); }
+@media (max-width: 520px) {
+  .body-doll { flex-direction: column; }
+  .body-doll svg { align-self: center; }
+}
+
+/* mercado da nação no criador Nightfall */
+.nf-precos { display: flex; flex-wrap: wrap; gap: 6px; }
+.nf-mercado .nf-chip { cursor: default; }
+.nf-mercado .nf-chip.off { opacity: 0.45; text-decoration: line-through; }
+.nf-pratos { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
+/* botão Mercado da mesa: mesmo painel do criador, dentro de um modal mais largo */
+.modal:has(.mercado-mesa) { width: min(760px, calc(100vw - 32px)); }
+.mercado-mesa { --nf-moon: var(--text); display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; }
+.mercado-mesa .nf-detail { margin-top: 0; }

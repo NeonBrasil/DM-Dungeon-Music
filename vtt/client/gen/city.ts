@@ -5,7 +5,8 @@ import { area, chaikin, dist, insetConvex, lerp, orient, pointInPoly, splitConve
 import { cityName, Deck, WARD_NAMES, type Theme, type Title } from "./names.ts";
 import { Noise } from "./noise.ts";
 import { Rng } from "./rng.ts";
-import type { Built } from "./types.ts";
+import { addedOf, drawPaint, editedList, finish, type MapEdits } from "./edits.ts";
+import type { Built, Maker } from "./types.ts";
 
 export type CitySize = "village" | "town" | "city" | "capital";
 export type CityStyle = "parchment" | "ink" | "night";
@@ -640,7 +641,7 @@ export const CITY_STYLES: Record<CityStyle, CityPalette & { label: string }> = {
   },
 };
 
-export function renderCity(c: City, style: CityStyle, cellPx: number, cols: number, rows: number): HTMLCanvasElement {
+export function renderCity(c: City, style: CityStyle, cellPx: number, cols: number, rows: number, e?: MapEdits): HTMLCanvasElement {
   const P = CITY_STYLES[style];
   const cv = document.createElement("canvas");
   cv.width = cols * cellPx;
@@ -763,6 +764,9 @@ export function renderCity(c: City, style: CityStyle, cellPx: number, cols: numb
     ctx.stroke();
   }
   ctx.restore();
+
+  // terreno pintado à mão (editor), por baixo de árvores e casas
+  drawPaint(ctx, e, cellPx, { chao: P.paper, grama: P.field, terra: P.road, agua: P.water, areia: "#e2cf9a" });
 
   // árvores
   ctx.save();
@@ -901,10 +905,81 @@ export function drawCompass(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.restore();
 }
 
-export function buildCity(o: CityOpts): Built {
+const CITY_PALETTE = [
+  { k: "house", label: "Casa", r: 0.7 }, { k: "special", label: "Prédio importante", r: 1.4 }, { k: "tree", label: "Árvore", r: 0.45 },
+];
+
+export function makeCity(o: CityOpts): Maker {
   const c = generateCity(o);
-  const cols = Math.ceil((c.half * 2) / UNIT_PER_CELL);
+  return (e) => builtCity(c, o, e);
+}
+
+export function buildCity(o: CityOpts): Built {
+  return makeCity(o)();
+}
+
+/** Polígono girado em `a` e escalado em `k` em volta de `ctr`, depois levado para `to` (unidades da cidade). */
+function placePoly(poly: Pt[], ctr: Pt, to: Pt, a: number, k: number): Pt[] {
+  const cs = Math.cos(a);
+  const sn = Math.sin(a);
+  return poly.map(([x, y]) => {
+    const u = (x - ctr[0]) * k;
+    const v = (y - ctr[1]) * k;
+    return [to[0] + u * cs - v * sn, to[1] + u * sn + v * cs] as Pt;
+  });
+}
+
+function builtCity(c0: City, o: CityOpts, e?: MapEdits): Built {
+  const cols = Math.ceil((c0.half * 2) / UNIT_PER_CELL);
   const rows = cols;
+  // editor em células; a cidade em metros com o centro no meio do mapa
+  const toCell = (p: Pt) => ({ x: p[0] / UNIT_PER_CELL + cols / 2, y: p[1] / UNIT_PER_CELL + rows / 2 });
+  const toUnit = (x: number, y: number): Pt => [(x - cols / 2) * UNIT_PER_CELL, (y - rows / 2) * UNIT_PER_CELL];
+  const bInfo = (b: City["buildings"][number]) => {
+    const ctr = polyCentroid(b.poly);
+    const r = Math.max(...b.poly.map((p) => dist(p, ctr))) / UNIT_PER_CELL;
+    return { k: b.special || b.outline ? "special" : "house", ...toCell(ctr), r, a: 0 };
+  };
+  const buildings = editedList(c0.buildings, "b", e, bInfo);
+  const trees = editedList(c0.trees, "t", e, (t) => ({ k: "tree", ...toCell(t.p), r: t.r / UNIT_PER_CELL, a: 0 }));
+  const labels = editedList(c0.labels, "l", e, (l) => ({ k: "label", ...toCell(l.p), r: 1, a: 0, name: l.text }));
+  const extra = addedOf(e, CITY_PALETTE.map((p) => p.k));
+  const name = e?.title?.trim() || c0.name;
+  const c: City = !e ? c0 : {
+    ...c0,
+    name,
+    notes: name === c0.name ? c0.notes : c0.notes.split(c0.name).join(name),
+    buildings: [
+      ...buildings.map(({ o: ob, src }) => {
+        const b = bInfo(src);
+        if (ob.x === b.x && ob.y === b.y && ob.r === b.r && ob.a === 0) return src;
+        return { ...src, poly: placePoly(src.poly, polyCentroid(src.poly), toUnit(ob.x, ob.y), ob.a, ob.r / b.r) };
+      }),
+      ...extra.filter((a) => a.k !== "tree").map((a) => {
+        const s = a.r * UNIT_PER_CELL * 0.7; // meia-largura de um quadrado com o raio pedido
+        const square: Pt[] = [[-s, -s], [s, -s], [s, s], [-s, s]];
+        return { poly: placePoly(square, [0, 0], toUnit(a.x, a.y), a.a, 1), special: a.k === "special" };
+      }),
+    ],
+    trees: [
+      ...trees.map(({ o: ob, src }) => {
+        const t = toCell(src.p);
+        return ob.x === t.x && ob.y === t.y && ob.r === src.r / UNIT_PER_CELL ? src : { p: toUnit(ob.x, ob.y), r: ob.r * UNIT_PER_CELL };
+      }),
+      ...extra.filter((a) => a.k === "tree").map((a) => ({ p: toUnit(a.x, a.y), r: a.r * UNIT_PER_CELL })),
+    ],
+    labels: labels.filter(({ o: ob }) => ob.name !== "").map(({ o: ob, src }) => ({ p: ob.x === toCell(src.p).x && ob.y === toCell(src.p).y ? src.p : toUnit(ob.x, ob.y), text: ob.name ?? src.text })),
+  };
+  return finish(cityBuilt(c, c0, o, cols, rows, e), e, {
+    objects: [...buildings.map(({ o: ob }) => ob), ...trees.map(({ o: ob }) => ob), ...labels.map(({ o: ob }) => ob), ...extra],
+    palette: CITY_PALETTE,
+    materials: ["chao", "grama", "terra", "agua", "areia"],
+    rotate: true,
+  }, { fill: CITY_STYLES[o.style].text, halo: CITY_STYLES[o.style].paper });
+}
+
+/** c0: a cidade gerada (os marcadores para as masmorras usam o nome original, para não trocar de masmorra). */
+function cityBuilt(c: City, c0: City, o: CityOpts, cols: number, rows: number, e?: MapEdits): Built {
   // mundo interligado: castelo, catedral e mercado (esgotos) abrem masmorras
   const links: Built["links"] = [];
   const below = (ward: Ward, theme: Theme, bare: string, g: Title["g"], size: string) => {
@@ -916,9 +991,9 @@ export function buildCity(o: CityOpts): Built {
       link: { kind: "dungeon", seed: `${o.seed}:${theme}`, label: bare, params: { theme, size, title: { title: bare, bare, g } } },
     });
   };
-  below("castle", "fortaleza", `Masmorras do Castelo de ${c.name}`, "fp", "medium");
-  below("temple", "cripta", `Catacumbas da Catedral de ${c.name}`, "fp", "medium");
-  if (o.size === "city" || o.size === "capital") below("market", "esgoto", `Esgotos de ${c.name}`, "mp", "large");
+  below("castle", "fortaleza", `Masmorras do Castelo de ${c0.name}`, "fp", "medium");
+  below("temple", "cripta", `Catacumbas da Catedral de ${c0.name}`, "fp", "medium");
+  if (o.size === "city" || o.size === "capital") below("market", "esgoto", `Esgotos de ${c0.name}`, "mp", "large");
   return {
     links,
     title: c.name,
@@ -928,6 +1003,6 @@ export function buildCity(o: CityOpts): Built {
     grid: false,
     bg: CITY_STYLES[o.style].paper,
     scale: { value: UNIT_PER_CELL, unit: "m" },
-    render: (cell) => renderCity(c, o.style, cell, cols, rows),
+    render: (cell) => renderCity(c, o.style, cell, cols, rows, e),
   };
 }

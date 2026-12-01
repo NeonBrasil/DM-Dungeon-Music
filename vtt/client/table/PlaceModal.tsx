@@ -9,7 +9,10 @@ import { Modal } from "../ui/Window.tsx";
 import { act } from "./history.ts";
 import { useViewPage } from "./ui.ts";
 
-const NEW: [GenKind, string][] = [["city", "Cidade / vila nova"], ["dungeon", "Masmorra nova"], ["cave", "Caverna nova"], ["region", "Região nova"]];
+const NEW: [GenKind, string][] = [
+  ["city", "Cidade / vila nova"], ["dungeon", "Masmorra nova"], ["cave", "Caverna nova"], ["region", "Região nova"],
+  ["building", "Interior novo (taverna, casa, loja…)"], ["wild", "Natureza nova (floresta, deserto…)"], ["ship", "Navio novo"],
+];
 
 /** Parâmetros que dão o nome ao lugar no gerador. */
 function naming(kind: GenKind, name: string): Record<string, unknown> {

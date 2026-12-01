@@ -12,6 +12,11 @@ const armor = folder("Armaduras e escudos");
 const boom = folder("Explosivos");
 const gear = folder("Equipamento");
 const relic = folder("Relíquias da Força");
+const natural = folder("Ataques naturais");
+const force = folder("Poderes da Força");
+
+// poder com `save`: sem jogada de ataque; a CD é a da ficha (CD da Força), o atributo só diz qual a define
+const FP = (n: number) => `Custo sugerido: ${n} ponto${n > 1 ? "s" : ""} de Força (a linha de Ataques não desconta sozinha).`;
 
 export const SW_ITEMS: Item[] = [
   // ─── Blasters ──────────────────────────────────────────────────────────────
@@ -32,6 +37,20 @@ export const SW_ITEMS: Item[] = [
   blaster("ion-rifle", "Rifle de íons", { sub: "Blaster de guerra", cost: "1.000 cr", weight: "4 kg", dmg: "1d10", dmgType: "íon", abil: "dex", props: "duas mãos, distância 18/72 m, recarga 12", desc: "Dano de íon: droides e veículos são vulneráveis; criaturas vivas sofrem só metade." }),
   blaster("sonic-blaster", "Blaster sônico geonosiano", { sub: "Arma exótica", cost: "800 cr", weight: "2 kg", dmg: "1d8", dmgType: "sônico", abil: "dex", props: "distância 15/60 m, recarga 12" }),
   blaster("rps6", "Lança-mísseis RPS-6", { sub: "Arma pesada", cost: "6.000 cr", weight: "12 kg", dmg: "6d6", dmgType: "cinético", abil: "dex", props: "duas mãos, pesada, distância 45/180 m, recarga 1", desc: "O míssil explode numa esfera de 3 m de raio: cada criatura faz salvaguarda de Destreza CD 15 ou sofre o dano (metade se passar). Dano dobrado contra veículos." }),
+  blaster("sporting-pistol", "Pistola blaster esportiva", { sub: "Blaster simples", cost: "300 cr", weight: "0,5 kg", dmg: "1d4", dmgType: "energia", abil: "dex", props: "leve, distância 9/36 m, recarga 50", desc: "Para tiro esportivo e defesa pessoal: dano baixo, muita munição." }),
+  blaster("westar34", "Pistola WESTAR-34", { sub: "Blaster de guerra", cost: "900 cr", weight: "1,5 kg", dmg: "1d8", dmgType: "energia", abil: "dex", props: "leve, distância 12/48 m, recarga 20", desc: "Feita em Concord Dawn; Jango Fett usa duas." }),
+  blaster("ion-pistol", "Pistola de íons", { sub: "Blaster simples", cost: "600 cr", weight: "1 kg", dmg: "1d6", dmgType: "íon", abil: "dex", props: "leve, distância 9/36 m, recarga 10", desc: "Dano de íon: droides e veículos são vulneráveis; criaturas vivas sofrem só metade." }),
+  blaster("stun-pistol", "Pistola de atordoamento", { sub: "Blaster simples", cost: "450 cr", weight: "1 kg", dmg: "1d6", dmgType: "elétrico", abil: "dex", props: "leve, distância 6/24 m, recarga 12, não letal", desc: "Quem cai a 0 PV por ela fica inconsciente e estável. Ao acertar, o alvo faz Constituição CD 12 ou fica atordoado até o fim do próximo turno dele (1/turno)." }),
+  blaster("scatter-blaster", "Espingarda blaster", { sub: "Blaster de guerra", cost: "1.200 cr", weight: "4 kg", dmg: "2d6", dmgType: "energia", abil: "dex", props: "duas mãos, distância 6/18 m, recarga 6, espalha", desc: "Espalha: acerta também outra criatura a até 1,5 m do alvo se a mesma jogada superar a CA dela." }),
+  blaster("heavy-rifle", "Rifle blaster pesado", { sub: "Blaster de guerra", cost: "1.800 cr", weight: "6 kg", dmg: "1d10", dmgType: "energia", abil: "dex", props: "duas mãos, pesada, distância 30/120 m, recarga 12" }),
+  blaster("e5s", "Rifle de precisão E-5s", { sub: "Blaster de guerra", cost: "1.500 cr", weight: "6 kg", dmg: "1d12", dmgType: "energia", abil: "dex", props: "duas mãos, pesada, distância 60/240 m, recarga 6", desc: "A arma dos droides atiradores B1." }),
+  blaster("disruptor", "Rifle desintegrador", { sub: "Blaster exótico (ilegal)", cost: "5.000 cr", weight: "5 kg", dmg: "2d6", dmgType: "energia", abil: "dex", props: "duas mãos, distância 24/96 m, recarga 5", desc: "Proibido na República. Um alvo reduzido a 0 PV por ele vira pó." }),
+  blaster("slug-pistol", "Pistola de projéteis", { sub: "Arma de projétil", cost: "200 cr", weight: "1 kg", dmg: "1d6", dmgType: "cinético", abil: "dex", props: "leve, distância 12/48 m, recarga 8", desc: "Arma de pólvora: escudos que param disparos de energia não param a bala." }),
+  blaster("slug-rifle", "Rifle de projéteis", { sub: "Arma de projétil", cost: "350 cr", weight: "4 kg", dmg: "1d8", dmgType: "cinético", abil: "dex", props: "duas mãos, distância 24/96 m, recarga 10", desc: "Arma de pólvora: escudos que param disparos de energia não param a bala." }),
+  blaster("cycler-rifle", "Rifle cíclico (tusken)", { sub: "Arma de projétil", cost: "300 cr", weight: "5 kg", dmg: "1d10", dmgType: "cinético", abil: "dex", props: "duas mãos, distância 30/120 m, recarga 1", desc: "Antigo e confiável. Recarregar gasta uma ação." }),
+  blaster("dart-rifle", "Rifle de dardos", { sub: "Arma de projétil", cost: "700 cr", weight: "3 kg", dmg: "1d4", dmgType: "cinético", abil: "dex", props: "duas mãos, silencioso, distância 18/72 m, recarga 5", desc: "Dardo envenenado: o alvo faz Constituição CD 13 ou fica envenenado por 1 hora (com dardo sonífero, inconsciente por 1 minuto)." }),
+  blaster("wrist-rocket", "Foguete de punho", { sub: "Arma de manopla", cost: "1.500 cr", weight: "1 kg", dmg: "3d6", dmgType: "fogo", abil: "dex", props: "distância 18/72 m, recarga 1", desc: "Lançador preso à manopla mandaloriana. Recarregar leva 1 minuto." }),
+  blaster("wrist-flamer", "Lança-chamas de pulso", { sub: "Arma de manopla (salvaguarda)", cost: "1.200 cr", weight: "1 kg", dmg: "2d6", dmgType: "fogo", abil: "dex", save: { vs: "Destreza", half: true }, props: "cone, distância 4,5 m", desc: "Cone de 4,5 m sem jogada de ataque: cada alvo faz salvaguarda de Destreza contra a CD da ficha (8 + proficiência + Des), metade se passar. Combustível para 3 usos." }),
 
   // ─── Sabres de luz ─────────────────────────────────────────────────────────
   saber("lightsaber", "Sabre de luz", { sub: "Arma de luz", cost: "Não se vende (construído pelo Jedi)", weight: "1 kg", dmg: "1d8", dmgType: "energia", abil: "str", props: "luminoso, versátil (1d10)", desc: "Lâmina de plasma focada por um cristal kyber. Ilumina 3 m. Corta quase tudo, menos beskar, cortosis e phrik." }),
@@ -40,6 +59,7 @@ export const SW_ITEMS: Item[] = [
   saber("curved-saber", "Sabre de luz de cabo curvo", { sub: "Arma de luz", cost: "Não se vende", weight: "1 kg", dmg: "1d8", dmgType: "energia", abil: "dex", props: "acuidade, luminoso, versátil (1d10)", desc: "Feito para o estilo Makashi (Conde Dooku, Asajj Ventress)." }),
   saber("training-saber", "Sabre de treino", { sub: "Arma de luz", cost: "Não se vende", weight: "1 kg", dmg: "1d4", dmgType: "energia", abil: "dex", props: "acuidade, leve, luminoso, não letal", desc: "Lâmina de baixa potência dos jovens do Templo: queima, mas não corta." }),
   saber("darksaber", "Sabre Negro", { sub: "Arma de luz (lendária)", cost: "Única", weight: "1 kg", dmg: "1d10", dmgType: "energia", abil: "str", props: "luminoso, versátil (1d12)", rarity: "Lendária", desc: "Lâmina negra e achatada criada por Tarre Vizsla. Quem a conquista em combate tem direito a governar Mandalore." }),
+  saber("saber-pike", "Pique de sabre de luz", { sub: "Arma de luz", cost: "Não se vende", weight: "2,5 kg", dmg: "1d10", dmgType: "energia", abil: "str", props: "duas mãos, alcance, luminoso", desc: "Bastão longo com lâmina amarela curta: a arma dos Guardas do Templo Jedi." }),
 
   // ─── Armas brancas ─────────────────────────────────────────────────────────
   melee("vibroknife", "Vibrofaca", { sub: "Vibroarma simples", cost: "100 cr", weight: "0,5 kg", dmg: "1d4", dmgType: "cinético", abil: "dex", props: "acuidade, leve, arremesso (6/18 m)" }),
@@ -50,6 +70,13 @@ export const SW_ITEMS: Item[] = [
   melee("electrowhip", "Eletrochicote zygerriano", { sub: "Arma de guerra", cost: "500 cr", weight: "1,5 kg", dmg: "1d4", dmgType: "elétrico", abil: "dex", props: "acuidade, alcance", desc: "Quem é acertado não pode usar reações até o início do próprio turno." }),
   melee("gaffi", "Bastão gaderffii", { sub: "Arma simples (tusken)", cost: "50 cr", weight: "3 kg", dmg: "1d8", dmgType: "cinético", abil: "str", props: "versátil (1d10)" }),
   melee("stun-baton", "Bastão de choque", { sub: "Arma simples", cost: "150 cr", weight: "1 kg", dmg: "1d6", dmgType: "elétrico", abil: "str", props: "não letal", desc: "Pode atordoar: o alvo faz salvaguarda de Constituição CD 12 ou fica atordoado até o fim do próximo turno (1/turno)." }),
+  melee("vibroknuckles", "Vibrossoqueira", { sub: "Vibroarma simples", cost: "150 cr", weight: "0,5 kg", dmg: "1d4", dmgType: "cinético", abil: "str", props: "leve" }),
+  melee("dathomir-spear", "Lança de Dathomir", { sub: "Arma simples", cost: "150 cr", weight: "2 kg", dmg: "1d8", dmgType: "cinético", abil: "str", props: "arremesso (distância 6/18 m), versátil (1d10)" }),
+  melee("vibrolance", "Vibrolança", { sub: "Vibroarma de guerra", cost: "900 cr", weight: "4 kg", dmg: "1d10", dmgType: "cinético", abil: "str", props: "duas mãos, alcance" }),
+  melee("force-pike", "Pique de força", { sub: "Arma de guerra", cost: "1.200 cr", weight: "3 kg", dmg: "1d10", dmgType: "cinético", abil: "str", props: "duas mãos, alcance", desc: "Lâmina vibratória com carga elétrica: na primeira vez que acerta em cada turno, causa 1d6 de dano elétrico extra." }),
+  melee("ryyk-blade", "Lâmina ryyk", { sub: "Arma de guerra (wookiee)", cost: "900 cr", weight: "4 kg", dmg: "1d10", dmgType: "cinético", abil: "str", props: "pesada, versátil (1d12)", desc: "Lâmina tradicional dos wookiees de Kashyyyk." }),
+  melee("cortosis-staff", "Bastão de cortosis", { sub: "Arma de guerra", cost: "3.000 cr", weight: "2 kg", dmg: "1d6", dmgType: "cinético", abil: "str", props: "versátil (1d8)", desc: "Um sabre de luz que bate no cortosis se desliga até o fim do próximo turno do dono." }),
+  melee("beskad", "Beskad (sabre de beskar)", { sub: "Arma de guerra (mandaloriana)", cost: "Inestimável", weight: "1,5 kg", dmg: "1d8", dmgType: "cinético", abil: "str", props: "versátil (1d10)", rarity: "Muito rara", desc: "Sabre curvo de ferro mandaloriano: aguenta golpes de sabre de luz." }),
 
   // ─── Armaduras e escudos ───────────────────────────────────────────────────
   armor("combat-suit", "Traje de combate", { sub: "Armadura leve", cost: "200 cr", weight: "4 kg", ac: "11 + Des" }),
@@ -73,6 +100,8 @@ export const SW_ITEMS: Item[] = [
   boom("smoke-grenade", "Granada de fumaça", { sub: "Explosivo", cost: "100 cr", weight: "0,5 kg", props: "arremesso 18 m, esfera 6 m", desc: "Escuridão densa na área por 1 minuto (vento forte dispersa em 1 rodada)." }),
   boom("detonite", "Carga de detonite", { sub: "Explosivo de demolição", cost: "500 cr", weight: "1 kg", dmg: "6d6", dmgType: "cinético", props: "colocado, esfera 4,5 m, Des CD 15", desc: "Detonado por controle remoto ou temporizador. Dano dobrado contra portas e estruturas." }),
   boom("proximity-mine", "Mina de proximidade", { sub: "Explosivo", cost: "750 cr", weight: "1 kg", dmg: "4d6", dmgType: "cinético", props: "colocado, esfera 3 m, Des CD 14", desc: "Percebê-la exige Sabedoria (Percepção) CD 15." }),
+  boom("concussion-grenade", "Granada de concussão", { sub: "Explosivo", cost: "250 cr", weight: "0,5 kg", dmg: "2d6", dmgType: "cinético", props: "arremesso 18 m, esfera 3 m, Con CD 13", desc: "Cada criatura na área faz salvaguarda de Constituição CD 13: dano total e caída se falhar, metade se passar." }),
+  boom("incendiary-grenade", "Granada incendiária", { sub: "Explosivo", cost: "300 cr", weight: "0,5 kg", dmg: "3d6", dmgType: "fogo", props: "arremesso 18 m, esfera 3 m, Des CD 13", desc: "Salvaguarda de Destreza CD 13: dano total se falhar, metade se passar. A área queima por 1 minuto (1d6 de fogo a quem entrar ou começar o turno nela)." }),
 
   // ─── Equipamento ───────────────────────────────────────────────────────────
   gear("comlink", "Comlink", { cost: "25 cr", weight: "—", desc: "Comunicador de voz com alcance planetário (curto sem satélites)." }),
@@ -103,4 +132,20 @@ export const SW_ITEMS: Item[] = [
   relic("sith-holocron", "Holocron Sith", { sub: "Relíquia", cost: "Inestimável", rarity: "Muito raro", desc: "Pirâmide vermelha com segredos do lado sombrio. Quem o estuda faz Sabedoria CD 15 ou é seduzido pelo lado sombrio." }),
   relic("nightsister-talisman", "Talismã das Nightsisters", { sub: "Relíquia", cost: "—", rarity: "Raro", desc: "Amuleto de ícor verde: 1/dia, o portador fica invisível até o fim do próximo turno." }),
   relic("ichor-vial", "Frasco de ícor verde", { sub: "Relíquia", cost: "—", rarity: "Incomum", desc: "Arremessado (6/18 m): esfera de 1,5 m, Con CD 13 ou 3d6 de dano necrótico." }),
+
+  // ─── Ataques naturais ──────────────────────────────────────────────────────
+  natural("unarmed", "Golpe desarmado", { sub: "Ataque natural", dmg: "1", dmgType: "cinético", abil: "str", desc: "Soco, chute ou cabeçada: 1 + Força de dano." }),
+  natural("claws", "Garras", { sub: "Ataque natural (trandoshano, wookiee…)", dmg: "1d4", dmgType: "cinético", abil: "str", props: "leve" }),
+  natural("bite", "Mordida", { sub: "Ataque natural", dmg: "1d6", dmgType: "cinético", abil: "str" }),
+  natural("horns", "Chifres", { sub: "Ataque natural (zabrak, devaroniano…)", dmg: "1d6", dmgType: "cinético", abil: "str", desc: "Investida: se mover ao menos 6 m em linha reta antes de acertar, causa 1d6 extra." }),
+
+  // ─── Poderes da Força ──────────────────────────────────────────────────────
+  force("push", "Empurrão da Força", { sub: "Poder do lado da luz", dmg: "1d8", dmgType: "cinético", abil: "wis", save: { vs: "Força" }, props: "distância 18 m", desc: `Quem falhar sofre o dano e é empurrado 3 m; passar anula. CD da Força da ficha. ${FP(1)}` }),
+  force("wave", "Onda da Força", { sub: "Poder do lado da luz (cone de 4,5 m)", dmg: "2d6", dmgType: "cinético", abil: "wis", save: { vs: "Força", half: true }, props: "cone, distância 4,5 m", desc: `Quem falhar também é empurrado 3 m e fica caído. CD da Força da ficha. ${FP(2)}` }),
+  force("throw", "Arremesso da Força", { sub: "Poder universal", dmg: "1d10", dmgType: "cinético", abil: "wis", props: "distância 18 m", desc: `Arremessa no alvo um objeto solto de até 50 kg. ${FP(1)}` }),
+  force("saber-throw", "Arremesso do sabre de luz", { sub: "Técnica de sabre", dmg: "1d8", dmgType: "energia", abil: "dex", props: "distância 9 m", desc: "Precisa de um sabre de luz na mão. O sabre volta à mão no fim do turno." }),
+  force("lightning", "Relâmpago da Força", { sub: "Poder do lado sombrio", dmg: "2d8", dmgType: "elétrico", abil: "cha", save: { vs: "Destreza", half: true }, props: "distância 18 m", desc: `CD da Força da ficha. ${FP(2)}` }),
+  force("choke", "Estrangular com a Força", { sub: "Poder do lado sombrio", dmg: "2d6", dmgType: "cinético", abil: "cha", save: { vs: "Constituição" }, props: "distância 9 m", desc: `Quem falhar também fica agarrado e não pode falar até o fim do próximo turno do usuário; passar anula. CD da Força da ficha. ${FP(2)}` }),
+  force("drain", "Drenar vida", { sub: "Poder do lado sombrio (toque)", dmg: "1d10", dmgType: "necrótico", abil: "cha", desc: `O usuário recupera PV iguais à metade do dano causado. ${FP(1)}` }),
+  force("ichor-bolt", "Raio de ícor", { sub: "Magia de Dathomir", dmg: "1d10", dmgType: "necrótico", abil: "cha", props: "distância 18 m", desc: "Magia verde das Nightsisters. Mortos acertados por ele não podem ser reanimados por outros meios até o próximo amanhecer." }),
 ];

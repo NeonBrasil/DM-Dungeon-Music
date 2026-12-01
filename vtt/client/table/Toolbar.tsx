@@ -1,5 +1,6 @@
 import type { Layer } from "../../shared/types.ts";
 import { game } from "../game.ts";
+import type { GenKind } from "../gen/types.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { redo, undo } from "./history.ts";
 import { ui, type Tool } from "./ui.ts";
@@ -51,7 +52,7 @@ export function Toolbar() {
         <Icon name="swords" />
       </button>
       {gm && (
-        <button className="icon-btn" title="Gerador de mapas" onClick={() => ui.set({ generator: (localStorage.getItem("dm.gen.kind") as "dungeon") ?? "dungeon" })}>
+        <button className="icon-btn" title="Gerador de mapas" onClick={() => ui.set({ generator: (localStorage.getItem("dm.gen.kind") as GenKind) ?? "dungeon" })}>
           <Icon name="wand" />
         </button>
       )}

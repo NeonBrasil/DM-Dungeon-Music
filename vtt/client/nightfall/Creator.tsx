@@ -7,10 +7,11 @@ import { api, game, useColl } from "../game.ts";
 import { openSheet } from "../table/ui.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { cropAndUpload } from "../ui/ImageCrop.tsx";
+import { Mercado } from "./Mercado.tsx";
 import { toast } from "../ui/Toast.tsx";
 import {
   ALIGNMENTS, ATTRS, ATTR_ABBR, ATTR_NAME, BACKGROUNDS, CLASSES, DEATH_RULE, DESTINY_USES, ERAS, GROUPS, LORE, ORIGINS, RACES, SCARS,
-  effectLabels, mod, parseTrait, type Attr, type RaceGroup,
+  classBan, effectLabels, mod, parseTrait, type Attr, type RaceGroup,
 } from "./rules.ts";
 import { classAbilities, derived, fromData, newState, originLabel, pickRace, toData, type NfState } from "./state.ts";
 import { NATIONS, TERRAS, nationLabel, type Terra } from "./world.ts";
@@ -64,7 +65,7 @@ export function NightfallCreator({ id, initial, onClose }: { id?: string; initia
   if (s.origem === "chegado" && !s.era) warnings.push("Escolha de que tempo o personagem caiu.");
   if ((s.origem === "superior" || s.origem === "inferior") && !s.nacao) warnings.push("Escolha a nação onde o personagem nasceu.");
   if (!s.classe) warnings.push("Escolha uma classe.");
-  if (s.raca && s.classe && RACES[s.raca].proibidas.includes(s.classe)) warnings.push(`${CLASSES[s.classe].nome} é proibido para ${RACES[s.raca].nome}.`);
+  if (classBan(s.raca, s.classe)) warnings.push(`${CLASSES[s.classe].nome}: ${classBan(s.raca, s.classe)}.`);
   if (d.livres > 0) warnings.push(`Sobram ${d.livres} ponto(s) de atributo.`);
   if (d.livres < 0) warnings.push(`${-d.livres} ponto(s) de atributo além do permitido.`);
 
@@ -197,6 +198,7 @@ function Origin({ s, up, setS, editing }: { s: NfState; up: Up; setS: (n: NfStat
             <div className="nf-sub">Atributos base · deslocamento {r.desloc}</div>
             <div className="nf-chips">{ATTRS.map((a) => <span key={a} className="nf-chip">{ATTR_ABBR[a]} {r.base[a]}</span>)}</div>
           </div>
+          {r.classes && <div className="nf-span nf-warn">Só pode ser: {r.classes.map((c) => CLASSES[c]?.nome ?? c).join(", ")}</div>}
           {r.proibidas.length > 0 && <div className="nf-span nf-warn">Não pode ser: {r.proibidas.map((c) => CLASSES[c]?.nome ?? c).join(", ")}</div>}
         </div>
       )}
@@ -283,6 +285,7 @@ function NationPicker({ s, up }: { s: NfState; up: Up }) {
           )}
         </div>
       )}
+      {n && <Mercado nacao={s.nacao} />}
     </>
   );
 }
@@ -387,12 +390,13 @@ function ClassStep({ s, up }: { s: NfState; up: Up }) {
       {!race && <p className="nf-warn">Escolha a raça antes: algumas classes são proibidas para certas raças.</p>}
       <div className="nf-grid">
         {Object.entries(CLASSES).map(([cid, cl]) => {
-          const banned = race?.proibidas.includes(cid);
+          // sem raça escolhida, classe exclusiva (Cavalo) também fica travada
+          const banned = race ? classBan(s.raca, cid) : cl.racas ? `Só para ${cl.racas.map((id) => RACES[id]?.nome ?? id).join(", ")}` : "";
           return (
-            <button key={cid} className={`nf-card ${s.classe === cid ? "on" : ""}`} disabled={banned} onClick={() => up({ classe: cid })} title={banned ? `Proibido para ${race!.nome}` : undefined}>
+            <button key={cid} className={`nf-card ${s.classe === cid ? "on" : ""}`} disabled={!!banned} onClick={() => up({ classe: cid })} title={banned || undefined}>
               <span className="nf-tag">{cl.mana ? `Mana · ${ATTR_ABBR[cl.chave]}` : `Sem mana · ${ATTR_ABBR[cl.chave]}`}</span>
               <b>{cl.nome}</b>
-              <small>{banned ? `Proibido para ${race!.nome}` : cl.lema}</small>
+              <small>{banned || cl.lema}</small>
             </button>
           );
         })}
@@ -520,6 +524,7 @@ function Destiny({ s, d, up }: { s: NfState; d: Derived; up: Up }) {
       </div>
 
       <h2 className="nf-h">Cicatrizes</h2>
+      <p className="muted small">Na ficha, o botão <b>Rolar cicatriz</b> rola o d20, escolhe o lado ou o local e já marca a parte no boneco do corpo. Aqui você escolhe à mão. <b>[ca+1]</b> ou <b>[init-1]</b> no efeito mudam a CA e a iniciativa.</p>
       {s.cicatrizes.length === 0 && <p className="muted small">Nenhuma cicatriz. Ainda.</p>}
       {s.cicatrizes.map((c, i) => (
         <div key={i} className="row" style={{ marginBottom: 6 }}>
@@ -530,14 +535,14 @@ function Destiny({ s, d, up }: { s: NfState; d: Derived; up: Up }) {
       ))}
       <div className="row">
         <select className="input" style={{ maxWidth: 360 }} value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">Tabela de cicatrizes (d20)…</option>
-          {SCARS.map(([n, e], i) => <option key={n} value={i}>{i + 1}. {n} — {e}</option>)}
+          <option value="">Tabela de cicatrizes (d20, quanto menor, melhor)…</option>
+          {SCARS.map((sc, i) => <option key={sc.name} value={i}>{i + 1}. {sc.name} — {sc.efeito}</option>)}
           <option value="custom">Outra (escrever)</option>
         </select>
         <button
           className="btn" disabled={!pick}
           onClick={() => {
-            const [name, efeito] = pick === "custom" ? ["", ""] : SCARS[Number(pick)];
+            const { name, efeito } = pick === "custom" ? { name: "", efeito: "" } : SCARS[Number(pick)];
             scars([...s.cicatrizes, { name, efeito }]);
             setPick("");
           }}

@@ -41,6 +41,19 @@ test("raças proíbem só classes que existem; trocar raça solta classe proibid
   assert.deepEqual(s.atributos, RACES.elfo.base);
 });
 
+test("Cavalo-Druida só é Cavalo, e Cavalo só para Cavalo-Druida", async () => {
+  const { classBan } = await import("../client/nightfall/rules.ts");
+  for (const [id, r] of Object.entries(RACES)) for (const c of r.classes ?? []) assert.ok(CLASSES[c], `${id}: ${c}`);
+  for (const [id, c] of Object.entries(CLASSES)) for (const r of c.racas ?? []) assert.ok(RACES[r], `${id}: ${r}`);
+  assert.equal(classBan("cavalo_druida", "cavalo"), "");
+  assert.match(classBan("cavalo_druida", "druida"), /só pode ser Cavalo/);
+  assert.match(classBan("humano", "cavalo"), /Só para Cavalo-Druida/);
+  assert.match(classBan("orc", "mago"), /Proibido para Orc/);
+  assert.equal(classBan("humano", "cozinheiro"), "");
+  assert.equal(pickRace({ ...newState(), classe: "ladino" }, "cavalo_druida").classe, "");
+  assert.equal(pickRace({ ...newState(), classe: "cavalo" }, "humano").classe, "");
+});
+
 test("toda habilidade vira rolagem válida na ficha, em todo nível", () => {
   for (const cid of Object.keys(CLASSES)) {
     for (let n = 1; n <= 20; n++) {
@@ -381,4 +394,64 @@ test("ficha antiga vazia não traz os textos de preenchimento", () => {
   assert.equal(s.tracos, "");
   assert.equal(s.historia, "");
   assert.equal(isOldSheet("<html>outra coisa</html>"), false);
+});
+
+test("ficha em texto com seções ══ TÍTULO ══ (ex.: Malagueta): números da ficha, ataques e textos", async () => {
+  const { isBoxSheet, parseBoxTxt } = await import("../client/nightfall/importBox.ts");
+  const txt = [
+    "╔════════════╗", "║   MALAGUETA   ║", "║ Ladino 4 • Soulknife • Kobold ║", "╚════════════╝", "",
+    "══════════ COMBATE RÁPIDO ══════════", "", "CA: 15", "PV: 12/17", "Iniciativa: +4", "",
+    "Psychic Blade", "Ataque: +6 (+7 em grupo)", "Dano: 1d6+4 (Psíquico)", "", "Pistola", "Ataque: +4", "Dano: 1d9", "",
+    "══════════ SOULKNIFE ══════════", "", "Psionic Power", "Atual: 4d6", "",
+    "══════════ ATRIBUTOS ══════════", "", "FOR  3 + 4 Braço novo =  7  (-2) ", "DES 16 +2 Braço novo = 18  (+4)", "CON  7 (-2)", "SOR 10 (+0)", "",
+    "══════════ PERÍCIAS ══════════", "", "Furtividade      +8", "",
+    "══════════ PERSONAGEM ══════════", "", "Nome: Malagueta", "Raça: Kobold", "Classe: Ladino (Soulknife)", "Nível: 4", "XP: 0", "",
+    "Alinhamento", "", "Neutro e Bom", "", "Antecedência", "", "Ladrão de Pimentas", "", "Idade", "12 anos", "",
+    "══════════ FRAQUEZAS ══════════", "", "• Extremamente fraco", "• Odiado por dragões", "", "Traumas", "", "• Cavernas instáveis.", "",
+    "══════════ PERSONALIDADE ══════════", "", "Ideais", "", "• Família", "", "Traços", "", "• Ama lugares escuros.", "",
+    "══════════ HISTÓRIA ══════════", "", "Separado dos irmãos.",
+  ].join("\r\n");
+  assert.ok(isBoxSheet(txt));
+  assert.ok(!isBoxSheet("qualquer texto"));
+  const { state: s, data, hp, subclass } = parseBoxTxt(txt);
+  assert.deepEqual([s.nome, s.raca, s.classe, subclass, s.nivel, s.alinhamento, s.antecedente, s.idade], ["Malagueta", "kobold", "ladino", "Soulknife", 4, "Neutro e Bom", "Ladrão de Pimentas", "12"]);
+  assert.deepEqual([s.atributos.for, s.atributos.des, s.atributos.con, s.atributos.sor], [7, 18, 7, 10]);
+  assert.equal(derived(s).ca, 15); // DES 18 dá 14; o +1 da armadura vira bônus
+  assert.deepEqual(hp, { value: 12, max: 17 });
+  assert.deepEqual(data.attacks, [
+    { name: "Psychic Blade", atk: "6", dmg: "1d6+4", kind: "psíquico" },
+    { name: "Pistola", atk: "4", dmg: "1d9", kind: "" },
+  ]);
+  assert.equal(s.fraquezasExtra, "Traumas\n\n• Cavernas instáveis."); // as da raça vêm das regras
+  assert.deepEqual([s.ideais, s.tracos, s.historia], ["• Família", "• Ama lugares escuros.", "Separado dos irmãos."]);
+  assert.match(s.magias, /^── SOULKNIFE ──\nPsionic Power/);
+  assert.match(String(data.notes), /Perícias: Furtividade \+8/);
+  assert.match(String(data.notes), /Atributos com bônus: FOR 3 \+ 4 Braço novo = 7 · DES 16 \+2 Braço novo = 18/);
+});
+
+test("seção ITENS do criador web: arma vira ataque com fórmula, poção vira consumível, resto vai pro inventário", async () => {
+  const { parseBoxTxt } = await import("../client/nightfall/importBox.ts");
+  const txt = [
+    "╔══╗", "║ KAEL ║", "║ Guerreiro, nível 4 · Orc ║", "╚══╝", "",
+    "══════════ PERSONAGEM ══════════", "", "Nome: Kael", "Raça: Orc", "Classe: Guerreiro", "Nível: 4",
+    "Origem: Chegado · Velho Oeste", "Nação: Verdanth", "Facção: Invect", "",
+    "══════════ ORIGEM ══════════", "", "Chegado · Velho Oeste", "+ Saque rápido — Iniciativa +2", "",
+    "══════════ ATRIBUTOS ══════════", "", "FOR 14 (+2)", "",
+    "══════════ EQUIPAMENTOS ══════════", "", "Kit da era: Gládio", "",
+    "══════════ ITENS ══════════", "",
+    "• Machado grande +1 · Tipo: arma · Atributo: FOR · Bônus: +1 · Dano: 1d12 cortante · Alcance: 1,5 m · Raridade: incomum",
+    "• Arco curto · Tipo: arma · Atributo: DES · Dano: 1d6 perfurante · Alcance: 24/96 m · Qtd: 20",
+    "• Poção de cura · Tipo: consumível · Qtd: 2 · Efeito: 2d4+2 · Recupera: PV · Uso: Ação bônus",
+    "• Cota de malha · Tipo: armadura · CA: 16",
+  ].join("\n");
+  const { state: s, data } = parseBoxTxt(txt);
+  assert.deepEqual(data.attacks, [
+    { name: "Machado grande +1", atk: "@{for_mod} + @{bt} + 1", dmg: "1d12 + @{for_mod} + 1", kind: "cortante", alcance: "1,5 m" },
+    { name: "Arco curto", atk: "@{des_mod} + @{bt}", dmg: "1d6 + @{des_mod}", kind: "perfurante", alcance: "24/96 m", qtd: 20 },
+  ]);
+  assert.deepEqual(data.consumiveis, [{ name: "Poção de cura", qtd: 2, efeito: "2d4+2", recurso: "PV", uso: "Ação bônus" }]);
+  assert.equal(s.inventario, "Kit da era: Gládio\n\n• Cota de malha · Tipo: armadura · CA: 16");
+  assert.doesNotMatch(String(data.notes), /ITENS|ORIGEM/);
+  assert.deepEqual([s.origem, s.era, s.nacao, s.faccao], ["chegado", "faroeste", "verdanth", "invect"]);
+  assert.equal(parseBoxTxt(txt.replace("Velho Oeste", "Japão Feudal")).state.eraOutra, "Japão Feudal");
 });

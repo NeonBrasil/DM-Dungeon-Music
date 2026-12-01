@@ -34,6 +34,22 @@ export function cloneDungeon(d: Dungeon): Dungeon {
   };
 }
 
+/** Para guardar na campanha: tudo menos o mapa de células (refeito ao abrir). */
+export function packDungeon(d: Dungeon): Omit<Dungeon, "cellArea"> {
+  const { cellArea: _omit, ...rest } = d;
+  return rest;
+}
+
+/** Masmorra guardada na campanha de volta (ou null se o dado não serve). */
+export function unpackDungeon(v: unknown): Dungeon | null {
+  const p = v as Partial<Dungeon> | null;
+  if (!p || typeof p !== "object" || !Array.isArray(p.areas) || !Array.isArray(p.doors) || !(Number(p.cols) > 0) || !(Number(p.rows) > 0)) return null;
+  const d = structuredClone(p) as Dungeon;
+  d.cellArea = new Int32Array(d.cols * d.rows);
+  reindex(d);
+  return d;
+}
+
 /** As duas células que a porta separa. */
 export function doorSides(dr: Edge): [[number, number], [number, number]] {
   return dr.horiz ? [[dr.x, dr.y - 1], [dr.x, dr.y]] : [[dr.x - 1, dr.y], [dr.x, dr.y]];
@@ -137,8 +153,9 @@ export function addArea(src: Dungeon, b: Box): { d: Dungeon; id: number } | null
   const corridor = b.w === 1 || b.h === 1;
   const num = corridor ? 0 : Math.max(0, ...d.areas.map((a) => a.num)) + 1;
   const id = d.areas.length;
+  const uid = Math.max(-1, ...d.areas.map((a, i) => a.uid ?? i)) + 1;
   d.areas.push({
-    id, kind: corridor ? "corridor" : "room", ...b, cells: boxCells(b), round: false, num,
+    id, uid, kind: corridor ? "corridor" : "room", ...b, cells: boxCells(b), round: false, num,
     name: corridor ? "" : "Sala nova", text: "", trap: false, props: [], water: [], depth: 0,
   });
   reindex(d);

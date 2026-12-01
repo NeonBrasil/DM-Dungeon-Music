@@ -64,7 +64,7 @@ export function monsterCharacter(m: Monster, sys: CompSystem): Character {
 }
 
 export const CREDIT: Record<CompSystem, string> = {
-  dnd: "Monstros e itens do SRD 5.1 (Wizards of the Coast), licença CC-BY-4.0, via 5e-bits/5e-database. Textos em inglês.",
+  dnd: "Monstros e itens do SRD 5.1 (Wizards of the Coast), licença CC-BY-4.0, via 5e-bits/5e-database; textos em inglês. Pastas NPCs por nível, Sombrio e punk e Clássicas extras, armas exóticas, de fogo e punk, ataques naturais e poderes: escritos para esta mesa.",
   sw: "Star Wars: blocos e itens escritos para esta mesa no estilo SW5e (não oficial); números aproximados. Star Wars © Lucasfilm.",
 };
 export const SPELL_CREDIT = "Magias do SRD 5.1 (Wizards of the Coast), licença CC-BY-4.0, via 5e-bits/5e-database. Textos em inglês.";

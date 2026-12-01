@@ -32,11 +32,14 @@ export type C2S =
     also?: FightRef[];      // outros alvos na área (resistência ou acerto automático)
     area?: number;          // raio da área, em unidades da página
     force?: boolean;        // mestre: ignora alcance, cobertura total, turno e condições que impedem
+    aim?: string;           // parte do corpo mirada (shared/body.ts): penalidade no teste; acertou, a parte piora
     // só mestre: ataque personalizado e CA ajustada à mão
     label?: string; ca?: number; atk?: string; dmg?: string;
   }
   // consumível da ficha (poção, medpac…): o servidor rola o efeito, restaura o recurso e gasta 1
   | { t: "consume"; characterId: string; list: string; row: number; secret?: boolean }
+  // cicatriz (Nightfall): o servidor rola 1d20 (quanto menor, melhor), põe na lista e marca a parte no boneco
+  | { t: "scar"; characterId: string; secret?: boolean }
   | {
     t: "deck"; op: DeckOp; deckId?: string; cardId?: string; graphicId?: string;
     to?: string; pageId?: string; x?: number; y?: number; faceUp?: boolean;

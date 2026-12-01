@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import type { WebSocket } from "ws";
 import {
-  applyDefenses, conditionEdge, coverBetween, defensesOf, parseCrit, parseRange, parseSave, rangeFromText, rangeState, saveTest, sheetActions,
+  applyDefenses, conditionEdge, coverBetween, defenseOf, defensesOf, parseCrit, parseRange, parseSave, rangeFromText, rangeState, saveTest, sheetActions,
   tokenDistance,
 } from "../shared/combat.ts";
 import { COC7E, DND5E, DND5E_NPC, NIGHTFALL, ORDEM, T20 } from "../client/sheets/templates.ts";
@@ -414,7 +414,7 @@ test("consumíveis não aparecem como ataque; compêndio D&D tem poções de cur
   const { compendium } = await import("../server/compendium/index.ts");
   const items = JSON.parse(compendium("items-dnd")!) as { id: string; name: string; use?: { expr: string; res: string } }[];
   assert.deepEqual(items.find((i) => i.id === "magic-potion-of-healing-greater")?.use, { expr: "4d4+4", res: "PV", turn: "Turno inteiro" });
-  const mine = items.filter((i) => i.id.startsWith("mesa-"));
+  const mine = items.filter((i) => i.id.startsWith("mesa-") && i.use); // poções desta mesa (armas e ataques também usam "mesa-")
   assert.equal(mine.length, 12);
   assert.deepEqual(mine.filter((i) => i.use!.res === "Mana").map((i) => i.use!.expr), ["1d4+1", "2d4+2", "4d4+4", "2", "5", "10"]);
 });
@@ -459,4 +459,93 @@ test("Star Wars (vocações): poder da Força gasta Pontos de Força = nível", 
   const { SWCW } = await import("../client/sheets/templates.ts");
   const [a] = sheetActions(SWCW, { force_points: 4, poderes: [{ name: "Empurrão da Força", level: 2, dmg: "2d6" }] });
   assert.deepEqual(a.cost, { field: "force_points", amount: 2, label: "2 pontos de Força" });
+});
+
+test("poder do compêndio com salvaguarda (sopro) na lista de Ataques: sem acerto, salvaguarda e CD da ficha", async () => {
+  const { compendium } = await import("../server/compendium/index.ts");
+  const { weaponRows } = await import("../shared/compendium.ts");
+  const items = JSON.parse(compendium("items-dnd")!) as import("../shared/compendium.ts").Item[];
+  const breath = items.find((i) => i.id === "mesa-sopro-fogo")!;
+  const attacks = weaponRows(breath, breath).map(({ dice: _, ...row }) => row);
+  const [a] = sheetActions(DND5E, { con: 14, pb: 2, spell_dc: 13, attacks });
+  assert.deepEqual([a.label, a.test, a.dmgType, a.save, a.half, a.dc], ["Sopro de fogo", undefined, "fogo", "des", true, 13]);
+});
+
+test("ataque mirado: penalidade no teste, a parte piora; crítico mirado vai dois degraus e pode arrancar", (t) => {
+  const d = dice(t, 10);
+  const { camp, ana, errors, texts } = setup();
+  ana.msg(hit("t1", "t2", "attacks:0", { aim: "braco_d" })); // 10 + 5 − 2 = 13 contra CA 13
+  assert.deepEqual(errors(), []);
+  const orc = camp.colls.characters.orc.data;
+  assert.deepEqual(orc.corpo, { braco_d: { state: "ferida" } });
+  assert.match(texts()[0], /mirou: braço direito \(-2\)/);
+  assert.match(texts().at(-1)!, /^Golpe mirado → Braço direito de Orc: ferido. −1 em ataques com arma\.$/);
+  d.mock.mockImplementation((_min: number, max: number) => Math.min(20, max - 1)); // 20 natural: crítico
+  ana.msg(hit("t1", "t2", "attacks:0", { aim: "perna_e" }));
+  assert.equal((orc.corpo as Record<string, { state: string }>).perna_e.state, "aleijada");
+  ana.msg(hit("t1", "t2", "attacks:0", { aim: "perna_e" }));
+  assert.equal((orc.corpo as Record<string, { state: string }>).perna_e.state, "perdida");
+  // parte inválida é ignorada (sem penalidade, sem golpe no corpo)
+  d.mock.mockImplementation((_min: number, max: number) => Math.min(10, max - 1));
+  ana.msg(hit("t1", "t2", "attacks:0", { aim: "rabo" }));
+  assert.doesNotMatch(texts().filter((x) => x.startsWith("Herói")).at(-1)!, /mirou/);
+});
+
+test("crítico sem mirar rola o local; token sem ficha guarda o corpo nele; CA e acerto contam o corpo", (t) => {
+  const d = dice(t, 20);
+  const { camp, gm, ana, errors, texts } = setup();
+  ana.msg(hit("t1", "t2", "attacks:0")); // crítico: local d20 = 20 → perna esquerda
+  assert.deepEqual((camp.colls.characters.orc.data.corpo as Record<string, unknown>).perna_e, { state: "ferida" });
+  assert.match(texts().at(-1)!, /^Local do crítico \(d20\) → Perna esquerda de Orc: ferida\./);
+  d.mock.mockImplementation((_min: number, max: number) => Math.min(10, max - 1));
+  ana.msg(hit("t1", "g1", "attacks:1", { aim: "cabeca" })); // goblin sem ficha: CA 10; 10 + 4 − 4 = 10
+  assert.deepEqual(errors(), []);
+  assert.deepEqual(camp.colls.graphics.g1.corpo, { cabeca: { state: "ferida" } });
+  // braço do herói aleijado: desvantagem com arma; tronco aleijado: −2 na CA (o mestre vê a CA do herói)
+  camp.colls.characters.heroi.data.corpo = { braco_d: { state: "aleijada" }, tronco: { state: "aleijada" } };
+  ana.msg(hit("t1", "t2", "attacks:0"));
+  assert.match(texts().filter((x) => x.startsWith("Herói: Espada")).at(-1)!, /desvantagem: braço direito aleijado/);
+  gm.msg({ t: "attack", from: { graphicId: "og" }, to: { graphicId: "t1" }, atk: "1d20", dmg: "1" });
+  assert.match(texts().filter((x) => x.startsWith("Ataque → Herói")).at(-1)!, /\(CA 8\)/);
+});
+
+test("cicatriz: servidor rola 1d20 (quanto menor, melhor), põe na lista, marca o corpo e muda CA, iniciativa e Destino", (t) => {
+  const d = dice(t, 14);
+  const { camp, ana, errors, texts } = setup();
+  camp.colls.characters.nf = {
+    id: "nf", name: "Malagueta", template: "nightfall", controlledBy: ["ana"], shared: false,
+    data: { des: 14, destino: 0, destino_max: 2, cicatrizes: [{ name: "Antiga", efeito: "x" }] },
+  };
+  ana.msg({ t: "scar", characterId: "nf" }); // 14: perna manca; lado no d2 = 2 → esquerda
+  assert.deepEqual(errors(), []);
+  const data = camp.colls.characters.nf.data;
+  assert.deepEqual((data.cicatrizes as { name: string }[]).map((r) => r.name), ["Antiga", "Perna manca (perna esquerda)"]);
+  assert.deepEqual(data.corpo, { perna_e: { state: "aleijada" } });
+  assert.deepEqual([data.ca_corpo, data.init_corpo], [-1, 0]);
+  assert.equal(defenseOf(NIGHTFALL, data), 11); // 10 + 2 (DES) − 1 (perna)
+  assert.match(texts().at(-1)!, /^Malagueta — cicatriz \(d20, quanto menor, melhor\): Perna manca \(perna esquerda\) · Perna esquerda: aleijada$/);
+  d.mock.mockImplementation(() => 1); // 1: Renascido, +1 Destino
+  ana.msg({ t: "scar", characterId: "nf" });
+  assert.equal(data.destino, 1);
+  d.mock.mockImplementation(() => 4); // 4: Pele endurecida [ca+1]
+  ana.msg({ t: "scar", characterId: "nf" });
+  assert.equal(data.ca_corpo, 0);
+  // ficha de outro e ficha sem cicatrizes
+  ana.msg({ t: "scar", characterId: "orc" });
+  camp.colls.characters.heroi.controlledBy = ["ana"];
+  ana.msg({ t: "scar", characterId: "heroi" });
+  assert.deepEqual(errors(), ["Essa ficha não é sua.", "A ficha de Herói não tem cicatrizes."]);
+});
+
+test("edições de mapa (coleção maps) ficam só com o mestre: jogador não recebe nem cria", () => {
+  const { camp, gm, ana, errors } = setup();
+  const doc = { id: "map-abc", kind: "wild", seed: "s", params: {}, label: "Bosque", edits: { objs: {}, added: [], names: {}, paint: { "1,1": "agua" }, walls: [], doors: [] }, updatedAt: 1 };
+  gm.msg({ t: "create", coll: "maps", data: doc });
+  assert.equal(camp.colls.maps["map-abc"].label, "Bosque");
+  assert.ok(gm.sent.some((m) => m.t === "upsert" && m.coll === "maps"));
+  assert.ok(!ana.sent.some((m) => (m as { coll?: string }).coll === "maps"));
+  ana.msg({ t: "create", coll: "maps", data: { ...doc, id: "map-x" } });
+  ana.msg({ t: "update", coll: "maps", id: "map-abc", patch: { label: "Meu" } });
+  assert.deepEqual(errors(), ["sem permissão", "sem permissão"]);
+  assert.equal(camp.colls.maps["map-x"], undefined);
 });

@@ -3,9 +3,10 @@
 // condições já contados. É só uma prévia: o servidor refaz as contas e resolve.
 import { useMemo, useState } from "react";
 import {
-  type Action, cantAct, conditionEdge, COVER_BONUS, COVER_LABEL, coverBetween, defaultResolve, defenseOf, fmtNum, fromMeters, rangeState,
+  type Action, baseDefense, bodyAttack, bodyPlace, cantAct, conditionEdge, COVER_BONUS, COVER_LABEL, coverBetween, defaultResolve, fmtNum, fromMeters, rangeState,
   type RangeState, rangeText, type Resolve, type Save, SAVE_LABEL, sheetActions, tokenDistance, toMeters,
 } from "../../shared/combat.ts";
+import { bodyFx, isPart, PART_BY_ID, type PartId, PARTS } from "../../shared/body.ts";
 import { roll } from "../../shared/dice.ts";
 import type { FightRef } from "../../shared/protocol.ts";
 import { applyMode, type RollMode } from "../../shared/sheet.ts";
@@ -29,13 +30,17 @@ export function useCombatant(key: string | undefined) {
     if (!g && !ch) return null;
     const t = ch ? findTemplate(ch.template, templates) : null;
     const onSheet = !!ch && !g?.unlinked && ch.data.hp !== undefined && Number.isFinite(Number(ch.data.hp));
+    // corpo: da ficha vinculada ou do token (jogador não recebe ficha de criatura: aí vale o do token)
+    const place = bodyPlace(t, !!ch && !g?.unlinked, g);
+    const fx = bodyFx(place === "sheet" ? ch!.data.corpo : place === "token" ? g!.corpo : undefined, place === "sheet" ? ch!.data.cicatrizes : undefined);
+    const base = t && ch ? baseDefense(t, ch.data) : null;
     return {
-      key, g, ch, t, onSheet,
+      key, g, ch, t, onSheet, fx, hasBody: !!place,
       ref: (g ? { graphicId: g.id } : { characterId: ch!.id }) as FightRef,
       name: g?.name || ch?.name || "Token",
       image: g?.src ?? ch?.avatar,
       hp: onSheet ? { value: Number(ch!.data.hp), max: Number(ch!.data.hp_max ?? ch!.data.hp) } : g?.bar ?? null,
-      ca: t && ch ? defenseOf(t, ch.data) : null,
+      ca: base === null ? null : base + fx.ca,
       actions: t && ch ? sheetActions(t, ch.data) : [],
       markers: g?.markers ?? [],
     };
@@ -64,6 +69,7 @@ export function AttackForm({ me, foe, secret, ca }: { me: Combatant | null; foe:
   const [toggled, setToggled] = useState<string[]>([]);
   const [force, setForce] = useState(false);
   const [custom, setCustom] = useState({ atk: "0", dmg: "1d6" });
+  const [aimPick, setAim] = useState<PartId | "">("");
 
   if (!me) return null;
   const isCustom = gm && (key === "custom" || !me.actions.length);
@@ -100,12 +106,17 @@ export function AttackForm({ me, foe, secret, ca }: { me: Combatant | null; foe:
   // vantagens/desvantagens que o servidor também vai contar
   const edge = conditionEdge(me.markers, foe?.markers ?? [], meters);
   if (where === "long") edge.dis.push("longa distância");
+  // corpo de quem ataca e parte mirada (o servidor conta igual)
+  const limb = action ? bodyAttack(me.fx, action) : { bonus: 0, dis: [] };
+  edge.dis.push(...limb.dis);
+  const aim = resolve === "attack" && foe?.hasBody && isPart(aimPick) ? aimPick : undefined;
+  const extra = limb.bonus + (aim ? PART_BY_ID[aim].aim : 0);
   const test = action?.test ?? action?.spellTest;
   const coverB = geo ? COVER_BONUS[geo.cover] : 0;
   const net = Math.sign(edge.adv.length + (mode === "adv" ? 1 : 0)) - Math.sign(edge.dis.length + (mode === "dis" ? 1 : 0));
   const knownCa = ca ?? foe?.ca ?? null; // jogador não vê a CA de quem não é dele
   const need = gm && resolve === "attack" && test?.kind === "d20" && knownCa !== null
-    ? neededRoll(applyMode(test.expr, "normal"), knownCa + coverB - bonus - (me.t?.advantage ? 0 : net * 5))
+    ? neededRoll(applyMode(test.expr, "normal"), knownCa + coverB - bonus - extra - (me.t?.advantage ? 0 : net * 5))
     : null;
 
   // o que impede o ataque (o mestre pode ignorar)
@@ -137,6 +148,7 @@ export function AttackForm({ me, foe, secret, ca }: { me: Combatant | null; foe:
       ...(inArea.length ? { area: areaVal, also: inArea.filter(hitsArea).map((x) => ({ graphicId: x.id })) } : {}),
       ...(gm && force ? { force: true } : {}),
       ...(gm && ca !== undefined ? { ca } : {}),
+      ...(aim ? { aim } : {}),
     });
   };
 
@@ -219,9 +231,17 @@ export function AttackForm({ me, foe, secret, ca }: { me: Combatant | null; foe:
                 <button className={mode === "adv" ? "on" : ""} onClick={() => setMode(mode === "adv" ? "normal" : "adv")}>Vant.</button>
               </div>
               <label className="row small" title="Bônus ou penalidade da situação">Bônus <input className="input" type="number" style={{ width: 64 }} value={bonus} onChange={(e) => setBonus(Math.trunc(Number(e.target.value) || 0))} /></label>
+              {foe?.hasBody && (
+                <select className="input small" style={{ width: "auto" }} value={aimPick} title="Mirar numa parte: penalidade no teste; se acertar, a parte piora (crítico pode arrancar)"
+                  onChange={(e) => setAim(e.target.value as PartId | "")}>
+                  <option value="">Sem mirar</option>
+                  {PARTS.map((p) => <option key={p.id} value={p.id}>Mirar: {p.label.toLowerCase()} ({p.aim})</option>)}
+                </select>
+              )}
               {need !== null && <span className={`small ${need > 20 ? "error-text" : "muted"}`}>{need > 20 ? `Impossível: precisaria de ${need}` : need <= 2 ? "Só erra com 1 natural" : `Precisa de ${need}+ no d20`}</span>}
             </div>
           )}
+          {resolve === "attack" && limb.bonus !== 0 && <div className="small warn-text">Corpo de {me.name}: {limb.bonus > 0 ? "+" : ""}{limb.bonus} no ataque</div>}
           {resolve === "attack" && (edge.adv.length > 0 || edge.dis.length > 0) && (
             <div className="atk-edge small">
               {edge.adv.length > 0 && <span className="ok-text">Vantagem: {edge.adv.join(", ")}</span>}

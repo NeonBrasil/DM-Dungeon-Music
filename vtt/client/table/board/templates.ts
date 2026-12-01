@@ -70,6 +70,19 @@ export function tplLabel(t: Tpl, page: Page): string {
   return `${what} ${v} ${page.unit}`;
 }
 
+/**
+ * Origem do molde: o centro do token sob o ponto (o molde sai do "boneco", não da aresta da grade); sem token,
+ * a aresta da grade mais próxima. `free` (Alt) usa o ponto exato. `list` está na ordem de desenho (o último fica por cima).
+ */
+export function templateOrigin(list: Pick<Graphic, "kind" | "x" | "y" | "w" | "h">[], wx: number, wy: number, gs: number, free: boolean): [number, number] {
+  if (free) return [wx, wy];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const g = list[i];
+    if (g.kind === "token" && wx >= g.x && wx <= g.x + g.w && wy >= g.y && wy <= g.y + g.h) return [g.x + g.w / 2, g.y + g.h / 2];
+  }
+  return [Math.round(wx / gs) * gs, Math.round(wy / gs) * gs];
+}
+
 /** Monta o gráfico de molde a partir da origem e do ponto atual do arrasto. */
 export function makeTemplate(type: TemplateType, ox: number, oy: number, ex: number, ey: number, gs: number, snap: boolean) {
   let size = Math.hypot(ex - ox, ey - oy);

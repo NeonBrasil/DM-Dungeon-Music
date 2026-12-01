@@ -1,5 +1,6 @@
 // Janela de ficha: desenha qualquer modelo (prontos ou do mestre) a partir dos campos.
 import { useMemo, useRef, useState } from "react";
+import { bodyData } from "../../shared/body.ts";
 import type { Character, SheetField, SheetTemplate } from "../../shared/types.ts";
 import { api, game, send, useColl } from "../game.ts";
 import { closeSheet, canControl, ui } from "../table/ui.ts";
@@ -9,10 +10,15 @@ import { cropAndUpload } from "../ui/ImageCrop.tsx";
 import { Window } from "../ui/Window.tsx";
 import { initialsOf } from "../chat/Chat.tsx";
 import { expand, fmtBonus, resolver, rollCoc, rollFormula, rollOp, type RollCtx, type RollMode, type Row } from "./engine.ts";
+import { FormulaHelp } from "./FormulaHelp.tsx";
 import { findTemplate } from "./templates.ts";
-import { exportCharacter } from "./transfer.ts";
+import { BodyDoll } from "./BodyDoll.tsx";
+import { DownloadSheet } from "./DownloadSheet.tsx";
 
 const PROF_ICON = ["○", "●", "◆"];
+
+/** Corpo e cicatrizes mudam CA e iniciativa: grava junto o que as fórmulas leem (@{ca_corpo}, @{init_corpo}). */
+const bodyPatch = (body: unknown, scars: unknown) => Object.fromEntries(Object.entries(bodyData(body, scars)).map(([k, v]) => [`data.${k}`, v]));
 
 export function SheetWindow({ id }: { id: string }) {
   const ch = useColl("characters")[id];
@@ -25,6 +31,7 @@ export function SheetWindow({ id }: { id: string }) {
   const [cocMod, setCocMod] = useState(0);
   const [secret, setSecret] = useState(false);
   const [owners, setOwners] = useState(false);
+  const [help, setHelp] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const t = useMemo(() => (ch ? findTemplate(ch.template, templates) : null), [ch?.template, templates]);
   const calc = useMemo(() => (t && ch ? resolver(t, ch.data) : null), [t, ch?.data]);
@@ -35,7 +42,10 @@ export function SheetWindow({ id }: { id: string }) {
   const tokens = Object.values(graphics).filter((g) => g.characterId === id);
   const graphicId = (tokens.find((g) => selected.includes(g.id)) ?? tokens[0])?.id;
   const ctx: RollCtx = { character: ch, template: t, mode, secret, graphicId };
-  const set = (fid: string, v: unknown) => api.update("characters", id, { [`data.${fid}`]: v });
+  const set = (fid: string, v: unknown) => api.update("characters", id, {
+    [`data.${fid}`]: v,
+    ...(fid === "corpo" ? bodyPatch(v, ch.data.cicatrizes) : fid === "cicatrizes" ? bodyPatch(ch.data.corpo, v) : {}),
+  });
 
   const onAvatar = async (file: File | undefined) => {
     if (!file) return;
@@ -77,9 +87,10 @@ export function SheetWindow({ id }: { id: string }) {
               <Icon name="wand" size={14} /> Criador
             </button>
           )}
-          <button className="icon-btn small" title="Exportar ficha (arquivo)" onClick={() => exportCharacter(ch, t)}>
-            <Icon name="download" size={15} />
+          <button className={`btn small ${help ? "primary" : ""}`} title="Como usar fórmulas: somar Força, Destreza, Sorte… ao dano e ao acerto" onClick={() => setHelp(!help)}>
+            ? Fórmulas
           </button>
+          <DownloadSheet ch={ch} t={t} />
         </>
       }
     >
@@ -136,6 +147,8 @@ export function SheetWindow({ id }: { id: string }) {
             )}
           </div>
         </div>
+
+        {help && <FormulaHelp t={t} calc={calc} onClose={() => setHelp(false)} />}
 
         {t.sections.map((sec, si) => (
           <section className="sheet-sec" key={si}>
@@ -311,6 +324,19 @@ function FieldView({ f, ch, t, ctx, calc, editable, set, cocMod }: FieldProps) {
       );
     case "list":
       return <ListField f={f} rows={(ch.data[id] as Row[]) ?? []} t={t} ch={ch} ctx={ctx} editable={editable} cocMod={cocMod} onChange={(rows) => set(id, rows)} />;
+    case "body":
+      return (
+        <div style={{ gridColumn: "1 / -1" }}>
+          <BodyDoll body={val} scars={ch.data.cicatrizes} speed={ch.data.deslocamento ?? ch.data.speed} editable={editable} onChange={(b) => set(id, b)} />
+        </div>
+      );
+    case "scar":
+      return (
+        <button className="btn small" style={span} disabled={!editable} title="O servidor rola 1d20, põe a cicatriz na lista e marca a parte no boneco"
+          onClick={() => send({ t: "scar", characterId: ch.id, secret: ctx.secret })}>
+          <Icon name="dice" size={14} /> {label}
+        </button>
+      );
   }
 }
 

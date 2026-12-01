@@ -10,10 +10,13 @@ import { COLL_NAMES, DRAWING_KINDS } from "../shared/types.ts";
 import { applyPatch, ID_RE, newId } from "../shared/util.ts";
 import { attackOutcome, COC_LABEL, DiceError, parse, roll, rollCoc } from "../shared/dice.ts";
 import {
-  type Action, applyDefenses, cantAct, conditionEdge, type Cover, COVER_BONUS, COVER_LABEL, coverBetween, defaultResolve, defenseOf,
-  defensesOf, fmtNum, itemTiming, rangeState, rangeText, type Resolve, resourceField, resourceLabel, type Save, SAVE_LABEL, saveEdge, saveTest, sheetActions,
+  type Action, applyDefenses, baseDefense, bodyAttack, bodyPlace, cantAct, conditionEdge, type Cover, COVER_BONUS, COVER_LABEL, coverBetween, defaultResolve,
+  defensesOf, fmtNum, hasBody, itemTiming, rangeState, rangeText, type Resolve, resourceField, resourceLabel, type Save, SAVE_LABEL, saveEdge, saveTest, sheetActions,
   tokenDistance, toMeters,
 } from "../shared/combat.ts";
+import {
+  atLeast, type Body, bodyData, bodyFx, isPart, locationOf, PART_BY_ID, type PartId, partNote, resolveScar, stateLabel, worsen,
+} from "../shared/body.ts";
 import { applyMode, expand, fieldIndex, opExpr } from "../shared/sheet.ts";
 // modelos de ficha prontos: dados puros, os mesmos do cliente
 import { findTemplate } from "../client/sheets/templates.ts";
@@ -175,6 +178,7 @@ export class Room {
       case "handouts":
         return e.shared || (e.visibleTo ?? []).includes(pid) ? e : null;
       case "assets":
+      case "maps": // edições dos mapas gerados: só o mestre
         return null;
       case "decks": {
         const d = e as unknown as Deck;
@@ -247,6 +251,7 @@ export class Room {
       case "door": return this.toggleDoor(client, msg.pageId, msg.doorId);
       case "attack": return this.attack(client, msg);
       case "consume": return this.consume(client, msg);
+      case "scar": return this.scar(client, msg);
       case "deck": return this.deckOp(client, msg);
       case "ping":
       case "ruler": {
@@ -451,8 +456,27 @@ export class Room {
         ? { get: () => ({ hp: bar.value, max: bar.max }), set: (v: number) => { bar.value = v; this.push("graphics", g!.id); } }
         : null;
     const temp = onSheet && Number(linked!.data.hp_temp) > 0 ? Number(linked!.data.hp_temp) : 0;
+    // boneco: na ficha vinculada ou no próprio token (vida própria / sem ficha)
+    const place = bodyPlace(t, !!linked, g);
+    const holder = (place === "sheet" ? linked!.data : place === "token" ? g : null) as { corpo?: Body } | null;
+    const scars = place === "sheet" ? linked!.data.cicatrizes : undefined;
+    const body = holder
+      ? {
+        get: (): Body => (holder.corpo && typeof holder.corpo === "object" ? holder.corpo : {}),
+        set: (b: Body) => {
+          if (place === "sheet") {
+            Object.assign(linked!.data, { corpo: b, ...bodyData(b, scars) });
+            this.push("characters", linked!.id);
+          } else {
+            g!.corpo = b;
+            this.push("graphics", g!.id);
+          }
+        },
+      }
+      : null;
     return {
-      g, sheet, t, hp, temp,
+      g, sheet, t, hp, temp, body,
+      fx: bodyFx(holder?.corpo, scars),
       setTemp: (v: number) => {
         linked!.data.hp_temp = v;
         this.push("characters", linked!.id);
@@ -461,7 +485,7 @@ export class Room {
       markers: g?.markers ?? [],
       // personagem de jogador (ou aliado controlado): CA e PV aparecem no chat; de criatura, não
       pc: !!sheet?.controlledBy?.length || !!g?.controlledBy?.length,
-      defense: t && sheet ? defenseOf(t, sheet.data) : null,
+      defense: t && sheet ? baseDefense(t, sheet.data) : null, // sem o corpo: o ataque soma fx.ca
       defenses: t && sheet ? defensesOf(t, sheet.data) : null,
       owned: (cl: Client) => this.controls(cl, sheet?.controlledBy) || (!!g && this.controls(cl, g.controlledBy)),
     };
@@ -608,12 +632,20 @@ export class Room {
         if (msg.mode === "adv") edge.adv.push("escolhida");
         if (msg.mode === "dis") edge.dis.push("escolhida");
         if (where === "long") edge.dis.push("longa distância");
+        // corpo de quem ataca (braço aleijado, olho perdido…) e parte mirada no alvo
+        const limb = bodyAttack(A.fx, action);
+        edge.dis.push(...limb.dis);
+        const aim: PartId | undefined = isPart(msg.aim) && T.body ? msg.aim : undefined;
+        const aimPen = aim ? PART_BY_ID[aim].aim : 0;
         const net = Math.sign(edge.adv.length) - Math.sign(edge.dis.length);
-        const bonus = Math.trunc(Number(msg.bonus) || 0);
+        const asked = Math.trunc(Number(msg.bonus) || 0);
+        const bonus = asked + limb.bonus + aimPen;
         const notes = [
           edge.adv.length ? `vantagem: ${edge.adv.join(", ")}` : "",
           edge.dis.length ? `desvantagem: ${edge.dis.join(", ")}` : "",
-          bonus ? `bônus ${bonus > 0 ? "+" : ""}${bonus}` : "",
+          asked ? `bônus ${asked > 0 ? "+" : ""}${asked}` : "",
+          limb.bonus ? `corpo ${limb.bonus > 0 ? "+" : ""}${limb.bonus}` : "",
+          aim ? `mirou: ${PART_BY_ID[aim].label.toLowerCase()} (${aimPen})` : "",
           COVER_LABEL[cover],
         ].filter(Boolean);
         let r: RollResult;
@@ -637,7 +669,7 @@ export class Room {
             if (bonus) expr += ` ${bonus < 0 ? "-" : "+"} ${Math.abs(bonus)}`;
           }
           r = roll1(expr);
-          const ca = (gm && typeof msg.ca === "number" && Number.isFinite(msg.ca) ? msg.ca : T.defense ?? 10) + COVER_BONUS[cover];
+          const ca = (gm && typeof msg.ca === "number" && Number.isFinite(msg.ca) ? msg.ca : (T.defense ?? 10) + T.fx.ca) + COVER_BONUS[cover];
           const out = attackOutcome(r, ca);
           hit = out.hit;
           crit = hit && ((out.nat ?? 0) >= action.crit.min || edge.autoCrit);
@@ -645,10 +677,32 @@ export class Room {
           if (show(T)) shownCa = ` (CA ${ca})`;
         }
         this.post({ ...who, kind: "roll", roll: r, label: `${label} → ${T.name}${range}${shownCa}: ${verdict}${notes.length ? ` · ${notes.join(" · ")}` : ""}${left}`, whisper });
-        if (!hit || !action.dmg) return;
-        const dr = roll1(dmgExpr(crit, crit && test!.kind === "coc"));
-        const raw = Math.max(0, Math.round(dr.total));
-        this.post({ ...who, kind: "roll", roll: dr, label: `Dano em ${T.name}${crit ? " (crítico)" : ""}: ${hurt(T, raw)}`, whisper });
+        if (!hit) return;
+        if (action.dmg) {
+          const dr = roll1(dmgExpr(crit, crit && test!.kind === "coc"));
+          const raw = Math.max(0, Math.round(dr.total));
+          this.post({ ...who, kind: "roll", roll: dr, label: `Dano em ${T.name}${crit ? " (crítico)" : ""}: ${hurt(T, raw)}`, whisper });
+        }
+        // golpe no corpo: mirado piora a parte (crítico: dois degraus e pode arrancar); crítico sem mira rola o local
+        if (T.body && (aim || crit)) {
+          let part = aim;
+          let loc: RollResult | undefined;
+          if (!part) {
+            loc = roll1("1d20");
+            part = locationOf(loc.total);
+          }
+          const body = T.body.get();
+          const before = body[part]?.state ?? "ok";
+          const after = worsen(part, body[part], aim && crit ? 2 : 1, crit);
+          const changed = after.state !== before;
+          if (changed) T.body.set({ ...body, [part]: after });
+          const what = `${PART_BY_ID[part].label} de ${T.name}`;
+          const text = changed
+            ? `${what}: ${stateLabel(part, after.state).toLowerCase()}. ${partNote(part, after)}`
+            : `${what}: ${before === "protese" ? "a prótese aguentou" : `já está ${stateLabel(part, before).toLowerCase()}`}.`;
+          if (loc) this.post({ ...who, kind: "roll", roll: loc, label: `Local do crítico (d20) → ${text}`, whisper });
+          else this.post({ ...who, kind: "system", text: `Golpe mirado → ${text}`, whisper });
+        }
         return;
       }
 
@@ -766,6 +820,44 @@ export class Room {
       if (err instanceof DiceError) throw new Error(`Efeito inválido em ${name}: ${err.message}`);
       throw err;
     }
+  }
+
+  /**
+   * Cicatriz (Nightfall): rola 1d20 (quanto menor, melhor), põe o resultado na lista de cicatrizes,
+   * marca a parte no boneco (lado e local também rolados aqui) e aplica o que for número (Destino, CA, iniciativa).
+   */
+  private scar(client: Client, msg: Extract<C2S, { t: "scar" }>) {
+    const ch = this.c.characters[String(msg.characterId)];
+    if (!ch) return;
+    if (!this.controls(client, ch.controlledBy)) throw new Error("Essa ficha não é sua.");
+    const t = findTemplate(ch.template, this.c.templates);
+    if (fieldIndex(t).get("cicatrizes")?.type !== "list") throw new Error(`A ficha de ${ch.name} não tem cicatrizes.`);
+    const r = roll("1d20", rng);
+    const s = resolveScar(r.total, rng);
+    const rows = Array.isArray(ch.data.cicatrizes) ? (ch.data.cicatrizes as Record<string, unknown>[]) : [];
+    ch.data.cicatrizes = [...rows, ...s.rows];
+    const notes: string[] = [];
+    let body = (ch.data.corpo && typeof ch.data.corpo === "object" ? ch.data.corpo : {}) as Body;
+    if (s.part && s.state && hasBody(t)) {
+      const next = atLeast(s.part, body[s.part], s.state);
+      if (next.state !== (body[s.part]?.state ?? "ok")) {
+        body = { ...body, [s.part]: next };
+        ch.data.corpo = body;
+        notes.push(`${PART_BY_ID[s.part].label}: ${stateLabel(s.part, next.state).toLowerCase()}`);
+      }
+    }
+    if (s.scar.destino && ch.data.destino !== undefined) {
+      const max = Number(ch.data.destino_max);
+      const cur = Number(ch.data.destino) || 0;
+      ch.data.destino = Number.isFinite(max) && max > 0 ? Math.min(max, cur + s.scar.destino) : cur + s.scar.destino;
+      notes.push(`Destino ${ch.data.destino}`);
+    }
+    Object.assign(ch.data, bodyData(body, ch.data.cicatrizes));
+    this.push("characters", ch.id);
+    this.post({
+      ...this.identity(client, ch.id), kind: "roll", roll: r, whisper: msg.secret ? ["gm"] : undefined,
+      label: `${ch.name} — cicatriz (d20, quanto menor, melhor): ${s.rows.map((x) => x.name).join(" + ")}${notes.length ? ` · ${notes.join(" · ")}` : ""}`,
+    });
   }
 
   /** Ao levar os jogadores para uma página com trilha, toca a trilha (e para o resto, se pedido). */

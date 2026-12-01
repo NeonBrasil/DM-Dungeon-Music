@@ -1,0 +1,275 @@
+╔══════════════════════════════════════╗
+║                MALAGUETA                        ║
+║      Ladino 4 • Soulknife • Kobold              ║
+╚══════════════════════════════════════╝
+
+══════════ COMBATE RÁPIDO ══════════
+
+CA: 15
+PV: 17/17
+Iniciativa: +4
+Movimento: 9m
+
+Golpe Completo
+1d6+4 + 1d4+4 + 2d6
+
+Com Manto Furtivo
+1d6+4 + 1d4+4 + 3d6
+
+Psychic Blade
+Ataque: +6 (+7 em grupo)
+Dano: 1d6+4 (Psíquico)
+
+Psychic Blade (Bônus)
+Ataque: +6 (+7 em grupo)
+Dano: 1d4+4 (Psíquico)
+
+Pistola
+Ataque: +4 (+5 em grupo)
+Dano: 1d9
+
+Sneak Attack
++2d6 (1x por turno)
+
+Reação
+
+✓ Ataque de Oportunidade
+(com Psychic Blade)
+
+Ações Bônus
+
+✓ Esconder
+✓ Correr
+✓ Desengajar
+✓ Mira Estável (Vantagem)
+✓ Segunda Psychic Blade
+
+Dados Psíquicos
+
+4d6 / 4d6
+
+══════════ SOULKNIFE ══════════
+
+Psionic Power
+
+Atual: 4d6
+Máximo: 4d6
+
+Descanso Curto
++1 dado
+
+Descanso Longo
+Recupera todos
+
+──────────────────────────────
+
+Psi-Bolstered Knack
+
+Ao falhar em um teste com proficiência:
+
+• Pode gastar 1 dado psíquico.
+• Soma o resultado ao teste.
+• Só gasta o dado se transformar a falha em sucesso.
+
+──────────────────────────────
+
+Psychic Whispers
+
+Magic Action
+
+Até 2 criaturas visíveis.
+
+Duração:
+1d6 horas.
+
+Alcance:
+1 milha.
+
+Primeiro uso após Descanso Longo:
+Grátis.
+
+Usos seguintes:
+1 dado psíquico.
+
+──────────────────────────────
+
+Psychic Blades
+
+Ao usar Attack Action ou Ataque de Oportunidade:
+
+Cria automaticamente uma faca psíquica.
+
+Primeira faca
+
+Ataque +6
+1d6+4 psíquico
+
+Segunda faca (Ação Bônus)
+
+1d4+4 psíquico
+
+As facas desaparecem após atacar.
+
+Podem aplicar Sneak Attack.
+
+
+══════════ ATRIBUTOS ══════════
+
+FOR  3 + 4 Braço novo =  7  (-2) 
+DES 16 +2 Braço novo = 18  (+4)
+CON  7 (-2)
+INT  8 (-1)
+SAB  7 (-2)
+CAR  6 (-2)
+SOR 10 (+0)
+
+
+
+══════════ PERÍCIAS ══════════
+
+Acrobacia        +6
+Furtividade      +8
+Percepção        +1
+Prestidigitação  +8
+
+══════════ TRAITS RACIAIS ══════════
+
+✓ Furtividade Superior
+✓ Trabalho em Grupo
+(+1 ataque quando aliado está próximo)
+
+══════════ EQUIPAMENTOS ══════════
+
+Ouro
+—
+
+Inventário
+Peso: 10 / 45 lb
+
+Equipamentos
+
+✓ Manto do Bob/John
+✓ Armadura de Couro (CA 15)
+
+Ferramentas
+
+✗ Ferramentas de Ladrão
+(Perdidas)
+
+Armas
+
+✗ Nenhuma física
+
+✓ Psychic Blades
+(criadas pela mente)
+
+══════════ HABILIDADES DE CLASSE ══════════
+
+Especialização
+
+Furtividade
+Prestidigitação
+
+Ataque Furtivo
+
++2d6
+1 vez por turno
+
+Gíria dos Ladrões
+
+Idioma adicional:
+Gnomo
+
+Ação Astuta
+
+• Esconder
+• Correr
+• Desengajar
+
+Como Ação Bônus.
+
+Mira Estável
+
+Se não se mover:
+
+• Ganha Vantagem no próximo ataque.
+• Movimento fica 0 até o fim do turno.
+
+
+══════════ PERSONAGEM ══════════
+
+Nome: Malagueta
+Raça: Kobold
+Classe: Ladino (Soulknife)
+Nível: 4
+
+XP: 0
+Próximo nível: 6.500 XP
+
+Alinhamento
+
+Neutro e Bom
+
+Antecedência
+
+Ladrão de Pimentas
+
+Idade
+12 anos
+
+Peso
+15 kg
+
+══════════ FRAQUEZAS ══════════
+
+• Extremamente fraco
+• Fraco sob luz solar
+• Odiado por dragões
+• Covarde quando sozinho
+
+Traumas
+
+• Trauma com cavernas instáveis.
+
+Maldição dos Bolsos
+
+Todos os bolsos possuem furos.
+
+O mestre pode remover itens guardados
+neles sem aviso.
+
+Procurado
+
+Diversos fazendeiros gnomos procuram
+Malagueta pelos inúmeros roubos de pimentas.
+
+══════════ PERSONALIDADE ══════════
+
+Ideais
+
+• Família
+• Sobrevivência
+
+Traços
+
+• Ama lugares escuros e apertados.
+• Sempre observa o teto antes de relaxar.
+• Sempre procura comida antes de qualquer outra coisa.
+
+══════════ HISTÓRIA ══════════
+
+Após o desabamento de sua caverna,
+Malagueta foi separado dos irmãos.
+
+Sobreviveu sozinho até encontrar
+uma vila de gnomos, onde passou a
+roubar pimentas para se alimentar.
+
+Acredita que seus irmãos ainda
+estão vivos e procura alguém forte
+o suficiente para remover as pedras
+que bloqueiam sua antiga casa.
+
+Objetivo
+
+Encontrar sua família.

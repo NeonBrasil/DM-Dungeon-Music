@@ -11,6 +11,7 @@ import { Modal } from "../ui/Window.tsx";
 import { defaultData } from "./engine.ts";
 import { BUILTIN, findTemplate } from "./templates.ts";
 import { importFile } from "./transfer.ts";
+import { DownloadSheet } from "./DownloadSheet.tsx";
 import { toast } from "../ui/Toast.tsx";
 
 export function Journal() {
@@ -35,7 +36,7 @@ export function Journal() {
     <div className="side-scroll">
       <div className="row">
         <h4 className="section-title grow" style={{ margin: 0 }}>Fichas</h4>
-        <button className="btn small" title="Importar ficha ou modelo (.json), ficha do criador SW (.html) ou do criador antigo do Nightfall (.html/.txt)" onClick={() => importRef.current?.click()}><Icon name="upload" size={14} /></button>
+        <button className="btn small" title="Importar ficha ou modelo (.json), ficha do criador SW (.html), do criador antigo do Nightfall (.html/.txt) ou ficha Nightfall em texto (.txt com seções ══ TÍTULO ══)" onClick={() => importRef.current?.click()}><Icon name="upload" size={14} /></button>
         <button className="btn small primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} /> Nova ficha</button>
         <input
           ref={importRef} type="file" accept=".json,application/json,.html,.htm,text/html,.txt,text/plain" hidden
@@ -69,6 +70,7 @@ export function Journal() {
               <div className="small muted">{findTemplate(c.template, templates).name}{gm && owner(c) ? ` · ${owner(c)}` : ""}</div>
             </div>
             {gm && c.shared && <Icon name="eye" size={14} className="muted" />}
+            <DownloadSheet ch={c} t={findTemplate(c.template, templates)} iconOnly />
           </div>
         ))}
       </div>

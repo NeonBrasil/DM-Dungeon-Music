@@ -3,7 +3,7 @@
 // e entrega itens às fichas; todos podem ler e mandar magias para o chat/ficha.
 import { useEffect, useMemo, useState } from "react";
 import type { Character } from "../../shared/types.ts";
-import { COMP_SYSTEMS, type CompSystem, type Item, type Monster } from "../../shared/compendium.ts";
+import { COMP_SYSTEMS, type CompSystem, type Item, type Monster, rowForTemplate, weaponChoices, weaponRows } from "../../shared/compendium.ts";
 import { api, game, useColl } from "../game.ts";
 import { canControl, ui } from "../table/ui.ts";
 import { Icon } from "../ui/Icon.tsx";
@@ -25,7 +25,13 @@ const closeSrd = (key: string) => ui.set((s) => ({ srd: s.srd.filter((k) => k !=
 /** Cria (uma vez) a ficha de criatura do monstro e devolve o id. */
 export function ensureMonsterSheet(m: Monster, sys: CompSystem): string {
   const found = Object.values(game.get().colls.characters).find((c) => c.data.srd === m.id);
-  if (found) return found.id;
+  if (found) {
+    // fichas criadas antes do bestiário trazer o dano de todas as armas: completa só o que está vazio
+    const rows = (found.data.actions as { name: string; dmg?: string }[] | undefined) ?? [];
+    const fill = rows.map((r) => (r.dmg ? r : { ...r, dmg: m.actions.find((a) => a.name === r.name)?.dmg ?? r.dmg }));
+    if (fill.some((r, i) => r.dmg !== rows[i].dmg)) api.update("characters", found.id, { "data.actions": fill });
+    return found.id;
+  }
   const ch = monsterCharacter(m, sys);
   api.create("characters", ch);
   return ch.id;
@@ -153,7 +159,7 @@ export function Compendium() {
         ))}
         {tab === "items" && iList.slice(0, 300).map((i) => (
           <div key={i.id} className="list-item" onClick={() => openSrd(`i:${sys}:${i.id}`)}>
-            <div className="thumb small-cr"><Icon name={i.dmg && i.abil ? "swords" : i.ac ? "square" : "cards"} size={15} /></div>
+            <div className="thumb small-cr"><Icon name={(i.dmg && i.abil) || i.magic ? "swords" : i.ac ? "square" : "cards"} size={15} /></div>
             <div className="name">{i.name}<div className="small muted">{[i.sub ?? i.cat, i.cost].filter(Boolean).join(" · ")}</div></div>
           </div>
         ))}
@@ -257,13 +263,22 @@ function MonsterBlock({ m, sys }: { m: Monster; sys: CompSystem }) {
 function ItemBlock({ it }: { it: Item }) {
   const characters = useColl("characters");
   const templates = useColl("templates");
-  const weapon = !!(it.abil && it.dmg);
+  // arma mágica: a arma-base vem das armas do compêndio (fixa ou escolhida aqui)
+  const [all, setAll] = useState<Item[]>([]);
+  const [baseId, setBaseId] = useState("");
+  useEffect(() => {
+    if (it.magic) loadItems("dnd").then(setAll).catch(() => {});
+  }, [it.id]);
+  const choices = useMemo(() => weaponChoices(it, all), [it, all]);
+  const base = choices.find((b) => b.id === baseId) ?? choices[0];
+  const wRows = base ? weaponRows(it, base) : [];
+  const weapon = wRows.length > 0;
   const field = weapon ? "attacks" : it.use ? "consumiveis" : "equipment";
   const has = (c: Character) => findTemplate(c.template, templates).sections.some((s) => s.fields.some((f) => f.id === field));
   const targets = useMemo(() => Object.values(characters).filter(has).sort((a, b) => a.name.localeCompare(b.name)), [characters, templates, field]);
   const [target, setTarget] = useState("");
   const stats = [
-    it.dmg && `${it.dmg}${it.dmgType ? ` ${it.dmgType}` : ""}`,
+    (it.dmg || wRows[0]) && `${wRows[0]?.dice ?? it.dmg}${wRows[0]?.kind || it.dmgType ? ` ${wRows[0]?.kind || it.dmgType}` : ""}`,
     it.ac && `CA ${it.ac}`,
     it.props,
   ].filter(Boolean).join(" · ");
@@ -272,9 +287,8 @@ function ItemBlock({ it }: { it: Item }) {
     const ch = characters[target] ?? targets[0];
     if (!ch) return;
     if (weapon) {
-      const mod = `@{${it.abil}_mod}`;
       const rows = (ch.data.attacks as Record<string, unknown>[] | undefined) ?? [];
-      api.update("characters", ch.id, { "data.attacks": [...rows, { name: it.name, atk: `${mod} + @{pb}`, dmg: `${it.dmg} + ${mod}`, kind: it.dmgType ?? "" }] });
+      api.update("characters", ch.id, { "data.attacks": [...rows, ...wRows.map(({ dice: _, ...row }) => rowForTemplate(row, ch.template))] });
     } else if (it.use) {
       // mesmo item já na lista: soma 1 na quantidade
       const rows = (ch.data.consumiveis as Record<string, unknown>[] | undefined) ?? [];
@@ -300,6 +314,18 @@ function ItemBlock({ it }: { it: Item }) {
       <i>{[it.sub ?? it.cat, it.rarity].filter(Boolean).join(", ")}</i>
       <hr />
       {it.dmg && <div><b>{weapon ? "Dano" : "Efeito"}</b> {it.dmg}{it.dmgType ? ` ${it.dmgType}` : ""}</div>}
+      {it.magic && weapon && (
+        <>
+          {choices.length > 1 && (
+            <label className="row small" style={{ gap: 6 }}><b>Arma-base</b>
+              <select className="input small" style={{ width: "auto" }} value={base?.id} onChange={(e) => setBaseId(e.target.value)}>
+                {choices.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.dmg})</option>)}
+              </select>
+            </label>
+          )}
+          {wRows.map((r) => <div key={r.name}><b>{r.atk ? "Ataque" : "Efeito"}</b> {r.name}: {r.dice}{r.kind ? ` ${r.kind}` : ""} · {r.alcance}</div>)}
+        </>
+      )}
       {it.use && <div><b>Recupera</b> {it.use.expr} {it.use.res === "PV" ? "PV" : "de mana"} (botão Consumir na ficha)</div>}
       {it.use && <div><b>Uso</b> {it.use.turn}</div>}
       {it.ac && <div><b>Classe de armadura</b> {it.ac}</div>}
@@ -310,6 +336,7 @@ function ItemBlock({ it }: { it: Item }) {
       {it.desc?.split("\n\n").map((p, i) => <p key={i}>{p}</p>)}
       <div className="row wrap" style={{ marginTop: 10 }}>
         {it.dmg && <button className="btn small" onClick={() => api.roll(it.dmg!, { label: `${it.name}${it.dmgType ? ` (${it.dmgType})` : ""}`, gm: true })}><Icon name="dice" size={14} /> {it.dmg}</button>}
+        {it.magic && wRows.map((r) => <button key={r.name} className="btn small" onClick={() => api.roll(r.dice, { label: `${r.name}${r.kind ? ` (${r.kind})` : ""}`, gm: true })}><Icon name="dice" size={14} /> {r.dice}</button>)}
         <button className="btn small" onClick={toChat}>Mostrar no chat</button>
       </div>
       {targets.length > 0 ? (

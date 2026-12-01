@@ -1,6 +1,7 @@
 // Regras do combate, usadas pelo servidor (que resolve o ataque) e pelo cliente (prévia na janela de ataque):
 // ações da ficha (armas, magias…), alcance, distância entre tokens, cobertura por paredes, condições que dão
 // vantagem/desvantagem, testes de resistência e resistências a tipos de dano.
+import type { Fx } from "./body.ts";
 import type { Graphic, Page, SheetField, SheetTemplate } from "./types.ts";
 import { expand, fieldIndex, resolver, type Row } from "./sheet.ts";
 import { blockingSegments, crossesWall } from "./vision.ts";
@@ -345,6 +346,33 @@ const DEF_FIELDS = ["ca", "ac", "defesa", "defense"];
 export function defenseOf(t: SheetTemplate, data: Record<string, unknown>): number | null {
   const f = DEF_FIELDS.find((k) => fieldIndex(t).has(k));
   return f ? resolver(t, data).resolve(f) : null;
+}
+
+// ─── Corpo (boneco) no combate ───────────────────────────────────────────────
+
+/** CA sem o corpo: a ficha Nightfall já soma @{ca_corpo}; o combate soma o boneco certo (da ficha ou do token). */
+export const baseDefense = (t: SheetTemplate, data: Record<string, unknown>) => defenseOf(t, { ...data, ca_corpo: 0 });
+
+export const hasBody = (t: SheetTemplate) => t.sections.some((s) => s.fields.some((f) => f.type === "body"));
+
+/**
+ * Onde fica o corpo do lutador: na ficha vinculada (se o modelo tem boneco) ou no próprio token
+ * (vida própria ou sem ficha). Modelo sem boneco (Cthulhu, Ordem…): nenhum.
+ */
+export function bodyPlace(t: SheetTemplate | null, linked: boolean, g: Graphic | undefined): "sheet" | "token" | null {
+  if (t && !hasBody(t)) return null;
+  if (linked && t) return "sheet";
+  return g ? "token" : null;
+}
+
+/** Acerto e desvantagem que o corpo de quem ataca dá nesta ação (braços: armas; cabeça: à distância). */
+export function bodyAttack(fx: Fx, a: Pick<Action, "spell" | "range">): { bonus: number; dis: string[] } {
+  const ranged = !!a.range && a.range.reach === undefined;
+  const weapon = !a.spell;
+  return {
+    bonus: (weapon ? fx.atkWeapon : 0) + (ranged ? fx.atkRanged : 0),
+    dis: [...new Set([...(weapon ? fx.disWeapon : []), ...(ranged ? fx.disRanged : [])])],
+  };
 }
 
 const SAVE_EN: Record<Save, string> = { for: "str", des: "dex", con: "con", int: "int", sab: "wis", car: "cha" };

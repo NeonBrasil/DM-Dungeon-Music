@@ -27,6 +27,10 @@ const CONSUMIVEIS: SheetSection = {
 
 // ─── Base D20 (D&D 5e e SW5e) ────────────────────────────────────────────────
 
+// Boneco do corpo (shared/body.ts): partes feridas, aleijadas, arrancadas ou com prótese. O que ele muda na CA e
+// na iniciativa vai para @{ca_corpo} e @{init_corpo}; acerto e desvantagem o combate conta sozinho.
+const BODY: SheetSection = { title: "Corpo", fields: [F("body", "corpo", "Corpo")] };
+
 const ABIL: [string, string][] = [["str", "FOR"], ["dex", "DES"], ["con", "CON"], ["int", "INT"], ["wis", "SAB"], ["cha", "CAR"]];
 const ABIL_NAME: Record<string, string> = { str: "Força", dex: "Destreza", con: "Constituição", int: "Inteligência", wis: "Sabedoria", cha: "Carisma" };
 
@@ -47,7 +51,7 @@ function d20Sections(opts: { identity: SheetField[]; skills: [string, string, st
       columns: 4,
       fields: [
         F("number", "ac", "Classe de armadura", { default: 10 }),
-        F("computed", "init", "Iniciativa", { formula: "@{dex_mod} + @{init_bonus}", roll: "1d20 + @{init}", tracker: true }),
+        F("computed", "init", "Iniciativa", { formula: "@{dex_mod} + @{init_bonus} + @{init_corpo}", roll: "1d20 + @{init}", tracker: true }),
         F("text", "speed", "Deslocamento", { default: "9 m" }),
         F("number", "init_bonus", "Bônus de iniciativa", { default: 0 }),
         F("resource", "hp", "Pontos de vida", { default: 10 }),
@@ -56,6 +60,7 @@ function d20Sections(opts: { identity: SheetField[]; skills: [string, string, st
         F("text", "death", "Testes contra a morte", { default: "✓ 0 / ✗ 0" }),
       ],
     },
+    BODY,
     {
       title: "Testes de resistência",
       columns: 2,
@@ -210,12 +215,13 @@ export const SWCW: SheetTemplate = {
       fields: [
         F("resource", "hp", "Pontos de vida", { default: 10 }),
         F("number", "ca", "Classe de armadura", { default: 10 }),
-        F("computed", "init", "Iniciativa", { formula: "@{des_mod}", roll: "1d20 + @{init}", tracker: true }),
+        F("computed", "init", "Iniciativa", { formula: "@{des_mod} + @{init_corpo}", roll: "1d20 + @{init}", tracker: true }),
         // limite dos poderes da Força (Jedi): cada poder gasta pontos iguais ao nível, como mana
         F("resource", "force_points", "Pontos de Força", { default: 0 }),
         F("text", "deslocamento", "Deslocamento", { default: "9 m" }),
       ],
     },
+    BODY,
     {
       title: "Ataques",
       columns: 2,
@@ -288,8 +294,8 @@ export const NIGHTFALL: SheetTemplate = {
         F("resource", "mana", "Mana", { default: 0 }),
         F("resource", "destino", "Destino", { default: 1 }),
         // *_traits / save_*_extra: vantagens e fraquezas de raça, origem e era (gravados pelo criador)
-        F("computed", "ca", "Classe de armadura", { formula: "10 + @{des_mod} + @{ca_bonus} + @{ca_traits}" }),
-        F("computed", "init", "Iniciativa", { formula: "@{des_mod} + @{init_traits}", roll: "1d20 + @{init}", tracker: true }),
+        F("computed", "ca", "Classe de armadura", { formula: "10 + @{des_mod} + @{ca_bonus} + @{ca_traits} + @{ca_corpo}" }),
+        F("computed", "init", "Iniciativa", { formula: "@{des_mod} + @{init_traits} + @{init_corpo}", roll: "1d20 + @{init}", tracker: true }),
         F("computed", "atq_hab", "Ataque de habilidade", { formula: "@{bt} + @{conj_mod}", roll: "1d20 + @{atq_hab}" }),
         F("computed", "cd", "CD das habilidades", { formula: "8 + @{atq_hab}" }),
         F("number", "ca_bonus", "Bônus de armadura", { default: 0 }),
@@ -329,9 +335,11 @@ export const NIGHTFALL: SheetTemplate = {
       ],
     },
     {
-      title: "Cicatrizes",
+      title: "Corpo e cicatrizes",
       fields: [
-        F("roll", "r_cicatriz", "Rolar na tabela de cicatrizes (d20)", { roll: "1d20" }),
+        F("body", "corpo", "Corpo"),
+        // o servidor rola 1d20 (quanto menor, melhor), põe a cicatriz na lista e marca a parte no boneco
+        F("scar", "r_cicatriz", "Rolar cicatriz (d20, quanto menor, melhor)"),
         F("list", "cicatrizes", "Cicatrizes", { span: 99, columns: [F("text", "name", "Cicatriz"), F("textarea", "efeito", "Efeito")] }),
       ],
     },
@@ -343,7 +351,7 @@ export const NIGHTFALL: SheetTemplate = {
       ],
     },
     CONSUMIVEIS,
-    { title: "Bagagem", fields: [notes("inventario", "Inventário"), notes("magias", "Magias e anotações de poder")] },
+    { title: "Bagagem", fields: [F("number", "po", "Dinheiro (PO)", { default: 0 }), notes("inventario", "Inventário"), notes("magias", "Magias e anotações de poder")] },
     { title: "Persona e história", fields: [notes("ideais", "Ideais"), notes("tracos", "Traços de personalidade"), notes("historia", "História"), notes("notes", "Anotações")] },
   ],
 };
@@ -652,9 +660,10 @@ export const DND5E_NPC: SheetTemplate = {
       fields: [
         F("number", "ac", "Classe de armadura", { default: 10 }), F("resource", "hp", "Pontos de vida", { default: 10 }),
         F("text", "hd", "Dados de vida"), F("text", "speed", "Deslocamento", { default: "9 m" }),
-        F("computed", "init", "Iniciativa", { formula: "@{dex_mod}", roll: "1d20 + @{init}", tracker: true }),
+        F("computed", "init", "Iniciativa", { formula: "@{dex_mod} + @{init_corpo}", roll: "1d20 + @{init}", tracker: true }),
       ],
     },
+    BODY,
     {
       title: "Detalhes",
       columns: 2,

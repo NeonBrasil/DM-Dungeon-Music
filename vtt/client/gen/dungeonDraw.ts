@@ -11,6 +11,8 @@ export interface DungeonDrawOpts {
   numbers: boolean;
   secrets: boolean;
   seed: string;
+  /** Desenhado por cima do piso e por baixo dos objetos (terreno pintado no editor). */
+  under?: (ctx: CanvasRenderingContext2D) => void;
 }
 
 export function renderDungeon(d: Dungeon, o: DungeonDrawOpts): HTMLCanvasElement {
@@ -54,6 +56,7 @@ export function drawDungeon(ctx: CanvasRenderingContext2D, d: Dungeon, o: Dungeo
   for (const a of d.areas) for (const w of a.water) drawWater(ctx, w, c, S, `${o.seed}:${a.id}`);
   drawGrid(ctx, cols, rows, c, S.grid);
   ctx.restore();
+  o.under?.(ctx);
 
   for (const a of d.areas) for (const p of a.props) drawProp(ctx, p, c, S);
 
@@ -553,6 +556,61 @@ export function drawProp(ctx: CanvasRenderingContext2D, p: Prop, c: number, S: I
       }
       ctx.stroke();
       break;
+    case "pew": {
+      // banco comprido com encosto do lado `vertical ? esquerdo : de cima`
+      box(w, h, c * 0.04);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      if (p.vertical) {
+        ctx.moveTo(x - w / 2 + w * 0.28, y - h / 2);
+        ctx.lineTo(x - w / 2 + w * 0.28, y + h / 2);
+      } else {
+        ctx.moveTo(x - w / 2, y - h / 2 + h * 0.28);
+        ctx.lineTo(x + w / 2, y - h / 2 + h * 0.28);
+      }
+      ctx.stroke();
+      break;
+    }
+    case "counter":
+      // balcão: tampo largo com uma moldura interna
+      box(w, h, c * 0.05);
+      ctx.fill();
+      ctx.stroke();
+      box(w - c * 0.18, h - c * 0.18, c * 0.03);
+      ctx.stroke();
+      break;
+    case "hearth": {
+      // lareira / fogão encostado na parede: caixa de pedra com brasas
+      box(w, h);
+      ctx.fill();
+      ctx.stroke();
+      const iw = p.vertical ? w * 0.4 : w * 0.7;
+      const ih = p.vertical ? h * 0.7 : h * 0.4;
+      box(iw, ih);
+      ctx.fillStyle = S.prop;
+      ctx.fill();
+      circle(ctx, x, y, Math.min(iw, ih) * 0.28);
+      ctx.fillStyle = S.accent;
+      ctx.fill();
+      break;
+    }
+    case "rug": {
+      // tapete: preenchimento claro com duas molduras
+      ctx.lineWidth = Math.max(1, c * 0.03);
+      box(w, h, c * 0.06);
+      ctx.fillStyle = S.accent;
+      ctx.globalAlpha = 0.2;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      box(w - c * 0.22, h - c * 0.22, c * 0.04);
+      ctx.stroke();
+      ctx.setLineDash([c * 0.12, c * 0.1]);
+      box(w - c * 0.44, h - c * 0.44);
+      ctx.stroke();
+      break;
+    }
     case "circle": {
       const r = w / 2;
       ctx.lineWidth = Math.max(1, c * 0.035);

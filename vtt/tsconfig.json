@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["server", "shared", "client", "test"]
+  "include": ["server", "shared", "client", "test", "criador-web"]
 }

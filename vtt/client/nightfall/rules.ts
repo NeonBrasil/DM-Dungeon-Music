@@ -84,6 +84,7 @@ export interface Race {
   vantagens: string[];
   fraquezas: string[];
   proibidas: string[];
+  classes?: string[]; // se existir, só pode ser estas classes (ex.: Cavalo-Druida só é Cavalo)
   base: Record<Attr, number>;
 }
 
@@ -128,6 +129,7 @@ export const RACES: Record<string, Race> = {
   retornado: { nome: "Retornado", grupo: "sombrias", desloc: "9 m", vantagens: ["Voltou da morte com um propósito", "Sempre sabe a direção de quem o matou", "Não precisa respirar [res.con+1]"], fraquezas: ["Corpo frio e pálido", "Se esquecer o propósito, começa a apodrecer", "Animais o evitam"], proibidas: ["clerigo", "druida"], base: b(9, 8, 11, 8, 9, 5, 5) },
   changeling: { nome: "Changeling", grupo: "sombrias", desloc: "9 m", vantagens: ["Muda o rosto à vontade", "Imita vozes que já ouviu", "Lê intenções: +2 ao desconfiar de alguém"], fraquezas: ["Crise de identidade", "Ninguém confia depois que descobre", "Já esqueceu o próprio rosto verdadeiro"], proibidas: ["paladino"], base: b(6, 10, 7, 9, 8, 12, 7) },
   cria_sombra: { nome: "Cria da Sombra", grupo: "sombrias", desloc: "9 m", vantagens: ["Passo sombrio: teleporta 9 m entre sombras", "Invisível na escuridão total", "Imune a medo [res.sab+2]"], fraquezas: ["Enfraquece sob luz forte", "Apático: perde cor e emoções com o tempo", "A própria sombra às vezes age sozinha"], proibidas: ["clerigo", "paladino", "bardo"], base: b(7, 12, 7, 9, 9, 6, 7) },
+  espantalho: { nome: "Espantalho Vivo", grupo: "sombrias", desloc: "9 m", vantagens: ["Não come, não bebe, não dorme", "Corvos e pássaros pequenos atendem seu chamado", "Parado num campo, ninguém percebe que é gente"], fraquezas: ["Corpo de palha: fogo causa o dobro de dano", "Leve demais: vento forte te derruba [res.for-1]", "Perde palha por onde passa (fácil de rastrear)"], proibidas: ["diesel", "barbaro", "gladiador"], base: b(6, 9, 7, 7, 10, 6, 9) },
   sangue_bruxa: { nome: "Sangue-de-Bruxa", grupo: "sombrias", desloc: "9 m", vantagens: ["Mau-olhado: o alvo tem desvantagem no próximo teste", "Sente quando alguém mente sobre magia", "Resistência a encantamentos"], fraquezas: ["Marca de bruxa no corpo", "Gatos pretos a seguem por toda parte", "Inquisidores a caçam"], proibidas: ["paladino", "clerigo"], base: b(6, 8, 8, 10, 10, 9, 7) },
 
   // ─── Folclore e anime ───
@@ -143,6 +145,7 @@ export const RACES: Record<string, Race> = {
   gargula: { nome: "Gárgula Preguiçosa", grupo: "comicas", desloc: "6 m (voo 9 m)", vantagens: ["Vira pedra: CA altíssima enquanto não se mexe", "Não precisa comer", "Voa (mal, mas voa)"], fraquezas: ["Dorme o dia inteiro", "Pombos a tratam como estátua", "Afunda na água como pedra [init-1]"], proibidas: ["monge", "ladino", "bardo"], base: b(11, 4, 13, 6, 8, 4, 6) },
   pato: { nome: "Pato Aventureiro", grupo: "comicas", desloc: "7,5 m (voo curto)", vantagens: ["Nada, voa (um pouco) e anda: o pacote completo", "Penas impermeáveis [res.con+1]", "QUACK intimidador: assusta animais pequenos"], fraquezas: ["Ninguém leva a sério", "Pão é fraqueza absoluta", "Raposas o perseguem por instinto"], proibidas: ["gladiador", "samurai"], base: b(4, 11, 7, 8, 9, 9, 11) },
   golem_biscoito: { nome: "Golem de Biscoito", grupo: "comicas", desloc: "9 m", vantagens: ["Quebrou? Cola com glacê", "Cheiro bom acalma criaturas", "Não sente dor [pv+2]"], fraquezas: ["Derrete na chuva", "Crianças tentam morder", "Formigas."], proibidas: ["monge", "barbaro", "druida"], base: b(8, 7, 9, 7, 7, 10, 8) },
+  cavalo_druida: { nome: "Cavalo-Druida", grupo: "comicas", desloc: "15 m", vantagens: ["Era um druida. Agora é um cavalo. Corre como um", "Carrega um aliado nas costas sem perder deslocamento", "Lembra vagamente da natureza: entende qualquer animal (só cavalos respondem)"], fraquezas: ["Não tem mãos: não segura arma, não abre porta, não escreve", "Não fala, só relincha [res.car-1]", "Todo mundo acha que você é a montaria de alguém"], proibidas: [], classes: ["cavalo"], base: b(13, 9, 12, 4, 9, 3, 6) },
 
   // ─── Punk e máquinas (gente que Nightfall fabricou, mutou ou cuspiu de outro tempo) ───
   ciborgue: { nome: "Ciborgue", grupo: "punk", desloc: "9 m", vantagens: ["Corpo reforçado com placas [ca+1]", "Conversa direto com máquinas e terminais", "Olho ótico: zoom e visão no escuro"], fraquezas: ["Pulso eletromagnético desliga você por 1 turno", "Precisa de manutenção: óleo, peças, bateria [pv-1]"], proibidas: ["druida", "andarilho"], base: b(10, 9, 10, 9, 6, 6, 6) },
@@ -150,6 +153,7 @@ export const RACES: Record<string, Race> = {
   mutante: { nome: "Mutante Atômico", grupo: "punk", desloc: "9 m", vantagens: ["Carne radioativa que se refaz [pv+2]", "Brilha no escuro (literalmente)", "Imune a radiação [res.con+1]"], fraquezas: ["Instável: ganha uma mutação nova a cada lua cheia", "Contadores Geiger enlouquecem perto de você"], proibidas: ["paladino"], base: b(10, 8, 11, 7, 7, 5, 8) },
   infectado: { nome: "Infectado", grupo: "punk", desloc: "9 m", vantagens: ["Meio-zumbi: não sente dor [pv+3]", "Mortos-vivos te tratam como um deles", "Mordida que infecta quem falhar em CON"], fraquezas: ["Fome de carne crua [res.sab-1]", "Sobreviventes atiram primeiro e perguntam depois"], proibidas: ["paladino", "clerigo", "bardo"], base: b(11, 7, 12, 6, 6, 4, 7) },
   automato: { nome: "Autômato a Vapor", grupo: "punk", desloc: "7,5 m", vantagens: ["Caldeira e couraça de latão [ca+1]", "Braços hidráulicos: força de prensa [res.for+1]", "Não sente frio nem calor"], fraquezas: ["Precisa de carvão e água todo dia", "Chia, range e solta vapor: furtividade péssima [init-1]"], proibidas: ["monge", "ladino", "assassino", "bardo"], base: b(12, 5, 12, 7, 6, 5, 6) },
+  ratoide: { nome: "Ratoide", grupo: "punk", desloc: "9 m", vantagens: ["Rói quase tudo: corda, couro, fio elétrico", "Estômago de esgoto: doença e comida podre não pegam [res.con+1]", "Sabe onde fica a sucata boa de cada ruína"], fraquezas: ["Pequeno e magro [res.for-1]", "Gatos, Tabaxis e cozinheiros te olham estranho", "Acumulador: não consegue largar sucata"], proibidas: ["paladino", "samurai", "gladiador"], base: b(5, 12, 8, 8, 7, 5, 9) },
   morlock: { nome: "Morlock (Terra Oca)", grupo: "punk", desloc: "9 m", vantagens: ["Olhos de abismo: enxerga no escuro total", "Pele de pedra-fungo [ca+1]", "Conhece os túneis entre a Terra Superior e a Inferior"], fraquezas: ["A luz do céu da Superior cega [init-1]", "Desconfia de quem vem de cima"], proibidas: ["pistoleiro", "netrunner"], base: b(11, 9, 11, 6, 8, 4, 6) },
 };
 
@@ -172,6 +176,7 @@ export interface ClassDef {
   chave: Attr;      // atributo das habilidades (e da mana, se usar)
   mana: boolean;
   resist: [Attr, Attr];
+  racas?: string[]; // se existir, só estas raças podem ter a classe
   habilidades: Ability[];
 }
 
@@ -503,7 +508,54 @@ export const CLASSES: Record<string, ClassDef> = {
       H("Fenda Temporal", 15, "1/sessão", "Abre uma porta para outra época por 1 minuto — e algo sempre volta junto."),
     ],
   },
+
+  // ─── Cavalo (só do Cavalo-Druida), Radialista e Cozinheiro ───
+  cavalo: {
+    nome: "Cavalo", lema: "Já foi druida. Hoje é cavalo. Amanhã, provavelmente, cavalo.", chave: "for", mana: false, resist: ["for", "con"], racas: ["cavalo_druida"],
+    habilidades: [
+      H("Coice", 1, "1/turno", "Patas traseiras num alvo atrás ou ao lado de você.", "1d20 + @{for_mod} + @{bt}", "2d4 + @{for_mod}"),
+      H("Galope", 1, "ação bônus", "Corre o dobro do deslocamento em linha reta neste turno."),
+      H("Montaria Leal", 1, "passiva", "Um aliado montado se move com você e tem vantagem para não cair."),
+      H("Atropelar", 5, "1/descanso", "Investida de 6 m em linha reta: resistência de FOR ou o alvo cai no chão.", undefined, "2d6 + @{for_mod}"),
+      H("Lembrança Druídica", 10, "1/dia", "Por 1 minuto o druida volta: fala de novo e conjura espinhos ou raízes num alvo a 18 m.", "1d20 + @{sab_mod} + @{bt}", "2d8 + @{sab_mod}"),
+      H("Cavalo de Guerra Lendário", 15, "1/sessão", "Corre 36 m atravessando inimigos: cada um faz resistência de DES ou sofre o dano e cai.", undefined, "4d8"),
+    ],
+  },
+  radialista: {
+    nome: "Radialista Pirata", lema: "Em Nightfall toda época tem a sua música. Você tem o microfone.", chave: "car", mana: true, resist: ["des", "car"],
+    habilidades: [
+      H("Sintonia", 1, "1 mana", "Aliados que ouvem seu rádio a 9 m somam +1 nos testes por 1 minuto."),
+      H("Microfonia", 1, "1 mana", "Cone de 4,5 m de chiado: resistência de CON, metade se passar.", undefined, (n) => `${step(n, "1", "2", "3", "4")}d6`),
+      H("Notícia Falsa", 1, "1/descanso", "Espalha um boato pela frequência: vantagem para enganar um grupo inteiro."),
+      H("Frequência de Guerra", 5, "2 mana", "Uma música de batalha: um aliado ganha um ataque extra no próximo turno."),
+      H("Estática", 10, "3 mana", "Corta rádios, drones e implantes de comunicação a 30 m por 1 minuto."),
+      H("Transmissão Final", 15, "1/sessão", "Todos que ouvem fazem resistência de SAB: aliados recuperam PV, inimigos ficam atordoados por 1 turno.", undefined, "4d8"),
+    ],
+  },
+  cozinheiro: {
+    nome: "Cozinheiro dos Ermos", lema: "O fim do mundo pode esperar. O almoço, não.", chave: "sab", mana: false, resist: ["con", "sab"],
+    habilidades: [
+      H("Refeição Quente", 1, "descanso curto", "Quem come da sua panela ganha PV temporários.", undefined, "1d6 + @{sab_mod}"),
+      H("Comida de Verdade", 1, "passiva", "Toda comida que você prepara cura quem come. Cozinhar leva 10 minutos; em combate, só marmita pronta (gasta o turno inteiro). Você carrega 3 marmitas e refaz todas no descanso longo.", undefined, "1d12 + 4"),
+      H("Comida Grande", 1, "3 turnos + ingredientes", "Feijoada, moqueca, churrasco de fera ou ensopado da Terra Oca: 4 porções, e cada uma cura um valor garantido (feijoada: 20 PV). Os ingredientes são caros e o preço muda de nação para nação (veja o mercado no mapa).", undefined, "20"),
+      H("Frigideira de Ferro", 1, "à vontade", "Golpe de panela que também serve de escudo (+1 de CA enquanto segura).", "1d20 + @{for_mod} + @{bt}", "1d6 + @{for_mod}"),
+      H("Paladar Treinado", 1, "passiva", "Sente veneno, droga ou carne estragada só pelo cheiro."),
+      H("Pimenta nos Olhos", 5, "1/descanso", "Arremessa tempero a até 6 m: resistência de CON ou o alvo fica cego por 1 turno."),
+      H("Banquete", 10, "1/dia", "Uma hora cozinhando: o grupo recupera PV e remove uma condição cada.", undefined, "3d8 + @{sab_mod}"),
+      H("Receita Proibida", 15, "1/sessão", "Um prato lendário: por 1 hora, cada aliado escolhe +2 de CA, +2 no dano ou vantagem em resistências."),
+    ],
+  },
 };
+
+/** Motivo de a raça não poder ter a classe ("" = pode). */
+export function classBan(raca: string, classe: string): string {
+  const r = RACES[raca];
+  const c = CLASSES[classe];
+  if (!r || !c) return "";
+  if (r.classes && !r.classes.includes(classe)) return `${r.nome} só pode ser ${r.classes.map((id) => CLASSES[id]?.nome ?? id).join(", ")}`;
+  if (c.racas && !c.racas.includes(raca)) return `Só para ${c.racas.map((id) => RACES[id]?.nome ?? id).join(", ")}`;
+  return r.proibidas.includes(classe) ? `Proibido para ${r.nome}` : "";
+}
 
 // ─── Origem: nativo de Nightfall (Terra Superior ou Inferior) ou chegado de outro tempo ───
 
@@ -611,31 +663,10 @@ export const DESTINY_USES = [
 ];
 
 export const DEATH_RULE =
-  "A 0 PV você cai. No início de cada turno role 1d20: 10+ é sucesso. Três sucessos estabilizam; três falhas, morte. 20 natural levanta com 1 PV; 1 natural conta duas falhas. Sobreviveu? Role 1d20 na tabela de Cicatrizes.";
+  "A 0 PV você cai. No início de cada turno role 1d20: 10+ é sucesso. Três sucessos estabilizam; três falhas, morte. 20 natural levanta com 1 PV; 1 natural conta duas falhas. Sobreviveu? Role 1d20 na tabela de Cicatrizes: quanto menor, melhor (botão Rolar cicatriz na ficha, que já marca o corpo).";
 
-/** Tabela de cicatrizes (d20): índice 0 = resultado 1. */
-export const SCARS: [string, string][] = [
-  ["Olho perdido", "Desvantagem em ataques à distância além de 9 m."],
-  ["Mão trêmula", "−1 em ataques com armas leves e em magias com gestos."],
-  ["Perna manca", "Deslocamento −1,5 m."],
-  ["Cicatriz no rosto", "Vantagem para intimidar, desvantagem para se disfarçar."],
-  ["Costelas mal coladas", "Correr ou nadar por mais de um minuto exige teste de CON CD 10."],
-  ["Pesadelos", "Descanso longo exige SAB CD 10, ou recupera só metade da mana."],
-  ["Medo do que te derrubou", "Desvantagem no primeiro ataque contra esse tipo de criatura."],
-  ["Orelha decepada", "Desvantagem em testes de ouvir."],
-  ["Dedo perdido", "−1 em ataques com armas pesadas de duas mãos."],
-  ["Pulmão ferido", "Prende a respiração por metade do tempo."],
-  ["Memória quebrada", "Esqueceu algo importante — o mestre escolhe o quê."],
-  ["Cabelo branco", "Só aparência. Mas todo mundo pergunta o que aconteceu."],
-  ["Ódio frio", "+2 de dano contra quem te derrubou; incapaz de perdoá-lo."],
-  ["Voz rouca", "Não grita nem canta; −1 para convencer multidões."],
-  ["Marca da morte", "Mortos-vivos te ignoram até você atacá-los."],
-  ["Toque do além", "Vê espíritos de vez em quando (nem sempre amigáveis)."],
-  ["Reflexos de sobrevivente", "+1 na iniciativa."],
-  ["Pele endurecida", "+1 de CA permanente (anote em Bônus de armadura)."],
-  ["Visão da própria morte", "Sabe como vai morrer. Uma vez, pode ignorar uma morte que não seja aquela."],
-  ["Renascido", "Nenhuma sequela. Ganha 1 ponto de Destino agora."],
-];
+/** Tabela de cicatrizes (d20, quanto menor, melhor): em shared/body.ts, porque o servidor rola e aplica. */
+export { SCARS } from "../../shared/body.ts";
 
 export const ALIGNMENTS = [
   "Leal e Bom", "Neutro e Bom", "Caótico e Bom",

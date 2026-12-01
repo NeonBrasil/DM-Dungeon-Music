@@ -6,7 +6,8 @@ import { caveName, cityName, Deck, dungeonTitle, forestName, mountainName, regio
 import { Noise } from "./noise.ts";
 import { Rng } from "./rng.ts";
 import { drawCompass } from "./city.ts";
-import type { Built } from "./types.ts";
+import { addedOf, drawPaint, editedList, finish, type MapEdits } from "./edits.ts";
+import type { Built, Maker } from "./types.ts";
 
 export type RegionShape = "coast" | "island" | "continent" | "archipelago";
 export type RegionStyle = "parchment" | "ink";
@@ -493,7 +494,7 @@ const RSTYLES: Record<RegionStyle, { label: string; paper: string; ink: string; 
 };
 export const REGION_STYLES = RSTYLES;
 
-export function renderRegion(r: Region, style: RegionStyle, hex: boolean, cellPx: number, cols: number, rows: number, gm = false): HTMLCanvasElement {
+export function renderRegion(r: Region, style: RegionStyle, hex: boolean, cellPx: number, cols: number, rows: number, gm = false, e?: MapEdits): HTMLCanvasElement {
   const P = RSTYLES[style];
   const cv = document.createElement("canvas");
   cv.width = cols * cellPx;
@@ -532,6 +533,9 @@ export function renderRegion(r: Region, style: RegionStyle, hex: boolean, cellPx
   ctx.restore();
   ctx.fillStyle = P.paper;
   ctx.fill(landPath, "evenodd");
+
+  // terreno pintado à mão (editor)
+  drawPaint(ctx, e, cellPx, { agua: P.water, terra: P.paper, grama: P.tree, areia: "#e3d3a2", neve: "#f5f7f8", rocha: "#9a9286" });
 
   // lagos e rios
   ctx.save();
@@ -828,21 +832,117 @@ export function renderRegion(r: Region, style: RegionStyle, hex: boolean, cellPx
   return cv;
 }
 
-export function buildRegion(o: RegionOpts): Built {
+const REGION_PALETTE = [
+  { k: "capital", label: "Capital", r: 0.4 }, { k: "town", label: "Vila", r: 0.3 }, { k: "village", label: "Aldeia", r: 0.2 },
+  { k: "ruin", label: "Ruína (masmorra)", r: 0.5 }, { k: "tower", label: "Torre (masmorra)", r: 0.5 }, { k: "cave", label: "Caverna", r: 0.5 },
+  { k: "mountain", label: "Montanha", r: 0.6 }, { k: "hill", label: "Colina", r: 0.4 }, { k: "forest", label: "Árvore (floresta)", r: 0.25 },
+];
+
+export function makeRegion(o: RegionOpts): Maker {
   const r = generateRegion(o);
-  const cols = Math.ceil(r.W / UNITS_PER_CELL);
-  const rows = Math.ceil(r.H / UNITS_PER_CELL);
-  // mundo interligado: cada povoado abre o gerador de cidade; cada lugar, sua masmorra/caverna
-  const townLink = (t: Town): WorldLink => ({
-    kind: "city", seed: `${o.seed}:${t.name}`, label: t.name,
+  return (e) => builtRegion(r, o, e);
+}
+
+export function buildRegion(o: RegionOpts): Built {
+  return makeRegion(o)();
+}
+
+function builtRegion(r0: Region, o: RegionOpts, e?: MapEdits): Built {
+  const U = UNITS_PER_CELL;
+  const cols = Math.ceil(r0.W / U);
+  const rows = Math.ceil(r0.H / U);
+  const cell = (x: number, y: number) => ({ x: x / U, y: y / U });
+  const same = (ob: { x: number; y: number; r: number }, b: { x: number; y: number; r: number }) => ob.x === b.x && ob.y === b.y && ob.r === b.r;
+  const SIZE = { capital: 11, town: 7.5, village: 4.5 };
+  const tInfo = (t: Town) => ({ k: t.kind, ...cell(t.x, t.y), r: SIZE[t.kind] / U, a: 0, name: t.name });
+  const sInfo = (s: Site) => ({ k: s.icon, ...cell(s.x, s.y), r: 14 / U, a: 0, name: s.name });
+  const mInfo = (m: Region["mountains"][number]) => ({ k: "mountain", ...cell(m.x, m.y - m.s * 0.42), r: m.s / 2 / U, a: 0 });
+  const towns = editedList(r0.towns, "t", e, tInfo);
+  const sites = editedList(r0.sites, "s", e, sInfo);
+  const lInfo = (l: Label) => ({ k: "label", ...cell(l.x, l.y), r: l.size / U, a: 0, name: l.text });
+  const labels = editedList(r0.labels, "l", e, lInfo);
+  const mountains = editedList(r0.mountains, "m", e, mInfo);
+  const hills = editedList(r0.hills, "h", e, (h) => ({ k: "hill", ...cell(h.x, h.y), r: h.s / 2 / U, a: 0 }));
+  const trees = editedList(r0.trees, "f", e, (t) => ({ k: "forest", ...cell(t.x, t.y), r: t.r / U, a: 0 }));
+  const extra = addedOf(e, REGION_PALETTE.map((p) => p.k));
+  const add = (k: string) => extra.filter((a) => a.k === k);
+
+  // mundo interligado: cada povoado abre o gerador de cidade; cada lugar, sua masmorra/caverna.
+  // A semente sai do nome gerado (ou do id do objeto novo): renomear não troca a cidade nem a masmorra.
+  const townLink = (t: Town, seedName: string): WorldLink => ({
+    kind: "city", seed: `${o.seed}:${seedName}`, label: t.name,
     params: {
       size: t.kind === "capital" ? (o.size === "large" ? "capital" : "city") : t.kind,
       walls: t.kind !== "village", citadel: t.kind === "capital", river: t.river, coast: t.coast, name: t.name,
     },
   });
-  const cellOf = (p: { x: number; y: number }) => ({ x: p.x / UNITS_PER_CELL, y: p.y / UNITS_PER_CELL });
-  return {
-    links: [...r.towns.map((t) => ({ ...cellOf(t), link: townLink(t) })), ...r.sites.map((s) => ({ ...cellOf(s), link: s.link }))],
+  const siteLink = (s: Site): WorldLink => {
+    const l = s.link;
+    const title = l.params.title as { title: string; bare: string; g: string } | undefined;
+    return {
+      ...l, label: s.name,
+      params: { ...l.params, ...(l.kind === "cave" ? { name: s.name } : {}), ...(title ? { title: { ...title, title: s.name, bare: s.name } } : {}) },
+    };
+  };
+  const newSite = (a: { id: string; k: string; x: number; y: number; name?: string }): Site => {
+    const rng = new Rng(`${o.seed}:${a.id}`);
+    if (a.k === "cave") {
+      const name = a.name || caveName(rng);
+      return { x: a.x * U, y: a.y * U, icon: "cave", name, link: { kind: "cave", seed: `${o.seed}:${a.id}`, label: name, params: { size: "medium", water: true, open: 3, name } } };
+    }
+    const theme: Theme = a.k === "tower" ? "arcano" : "cripta";
+    const title = dungeonTitle(rng, theme);
+    const name = a.name || title.title;
+    return { x: a.x * U, y: a.y * U, icon: a.k as Site["icon"], name, link: { kind: "dungeon", seed: `${o.seed}:${a.id}`, label: name, params: { size: "medium", theme, title: { ...title, title: name, bare: name } } } };
+  };
+
+  const townList = [
+    ...towns.map(({ o: ob, src }) => ({ t: same(ob, tInfo(src)) && ob.name === src.name ? src : { ...src, x: ob.x * U, y: ob.y * U, name: ob.name || src.name }, seedName: src.name })),
+    ...(["capital", "town", "village"] as const).flatMap((k) => add(k).map((a) => ({
+      t: { x: a.x * U, y: a.y * U, kind: k, name: a.name || cityName(new Rng(`${o.seed}:${a.id}`)), coast: false, river: false } as Town, seedName: a.id,
+    }))),
+  ];
+  const siteList = [
+    ...sites.map(({ o: ob, src }) => {
+      if (same(ob, sInfo(src)) && ob.name === src.name) return src;
+      const moved = { ...src, x: ob.x * U, y: ob.y * U, name: ob.name || src.name };
+      return moved.name === src.name ? moved : { ...moved, link: siteLink(moved) };
+    }),
+    ...(["ruin", "tower", "cave"] as const).flatMap((k) => add(k).map(newSite)),
+  ];
+  const renames = new Map<string, string>();
+  towns.forEach(({ o: ob, src }) => ob.name && ob.name !== src.name && renames.set(src.name, ob.name));
+  sites.forEach(({ o: ob, src }) => ob.name && ob.name !== src.name && renames.set(src.name, ob.name));
+  const name = e?.title?.trim() || r0.name;
+  if (name !== r0.name) renames.set(r0.name, name);
+  let notes = r0.notes;
+  for (const [from, to] of renames) notes = notes.split(from).join(to);
+
+  const r: Region = !e ? r0 : {
+    ...r0,
+    name,
+    notes,
+    towns: townList.map((x) => x.t),
+    sites: siteList,
+    labels: labels.filter(({ o: ob }) => ob.name !== "").map(({ o: ob, src }) => (same(ob, lInfo(src)) && ob.name === src.text ? src : { ...src, x: ob.x * U, y: ob.y * U, size: ob.r * U, text: ob.name ?? src.text })),
+    mountains: [
+      ...mountains.map(({ o: ob, src }) => (same(ob, mInfo(src)) ? src : { ...src, s: ob.r * 2 * U, x: ob.x * U, y: ob.y * U + ob.r * 2 * U * 0.42 })),
+      ...add("mountain").map((a) => ({ s: a.r * 2 * U, x: a.x * U, y: a.y * U + a.r * 2 * U * 0.42, j: 0 })),
+    ],
+    hills: [
+      ...hills.map(({ o: ob, src }) => (ob.x * U === src.x && ob.y * U === src.y && ob.r * 2 * U === src.s ? src : { x: ob.x * U, y: ob.y * U, s: ob.r * 2 * U })),
+      ...add("hill").map((a) => ({ x: a.x * U, y: a.y * U, s: a.r * 2 * U })),
+    ],
+    trees: [
+      ...trees.map(({ o: ob, src }) => (ob.x * U === src.x && ob.y * U === src.y && ob.r * U === src.r ? src : { x: ob.x * U, y: ob.y * U, r: ob.r * U })),
+      ...add("forest").map((a) => ({ x: a.x * U, y: a.y * U, r: a.r * U })),
+    ],
+  };
+  const built: Built = {
+    links: [
+      ...(e ? townList : r0.towns.map((t) => ({ t, seedName: t.name }))).map(({ t, seedName }) => ({ ...cell(t.x, t.y), link: townLink(t, seedName) })),
+      ...r.sites.map((s) => ({ ...cell(s.x, s.y), link: s.link })),
+    ],
     title: r.name,
     notes: r.notes,
     cols,
@@ -850,6 +950,16 @@ export function buildRegion(o: RegionOpts): Built {
     grid: false,
     bg: RSTYLES[o.style].water,
     scale: { value: 1, unit: "km" },
-    render: (cell, gm) => renderRegion(r, o.style, o.hex, cell, cols, rows, gm),
+    render: (cellPx, gm) => renderRegion(r, o.style, o.hex, cellPx, cols, rows, gm, e),
   };
+  return finish(built, e, {
+    objects: [
+      ...towns.map(({ o: ob }) => ob), ...sites.map(({ o: ob }) => ob), ...labels.map(({ o: ob }) => ob),
+      ...mountains.map(({ o: ob }) => ob), ...hills.map(({ o: ob }) => ob), ...trees.map(({ o: ob }) => ob),
+      ...extra.map((a) => (["capital", "town", "village", "ruin", "tower", "cave"].includes(a.k) && !a.name
+        ? { ...a, name: (a.k === "capital" || a.k === "town" || a.k === "village") ? cityName(new Rng(`${o.seed}:${a.id}`)) : newSite(a).name } : a)),
+    ],
+    palette: REGION_PALETTE,
+    materials: ["agua", "terra", "grama", "areia", "neve", "rocha"],
+  }, { fill: RSTYLES[o.style].text, halo: RSTYLES[o.style].paper });
 }

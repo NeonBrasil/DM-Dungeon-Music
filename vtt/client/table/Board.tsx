@@ -13,7 +13,7 @@ import {
   buildFogCanvas, drawScene, getImage, setImageListener, sortGraphics, type Ping, type Ruler, type View,
 } from "./board/render.ts";
 import { computeLighting, drawDarkness, exploredCanvas, isLit, rememberLit, type LightState } from "./board/lighting.ts";
-import { makeTemplate } from "./board/templates.ts";
+import { makeTemplate, templateOrigin } from "./board/templates.ts";
 import { Weather } from "./board/weather.ts";
 import { act, group, redo, undo } from "./history.ts";
 import { boardCenter, canControl, linkedPage, measure, myColor, openSheet, ui, useViewPage } from "./ui.ts";
@@ -660,7 +660,9 @@ export function Board() {
       return;
     }
     if (s.tool === "template") {
-      const [ox, oy] = corner(wx, wy, e.altKey, gs);
+      // clicou num token: o molde sai do centro dele, não da aresta da grade (Alt = ponto livre)
+      const now = performance.now();
+      const [ox, oy] = templateOrigin(L.pageGraphics.map((g) => effective(g, now)), wx, wy, gs, e.altKey);
       drag.current = { kind: "template", ox, oy, sx, sy, moved: false };
       return;
     }

@@ -1,4 +1,5 @@
 // Modelo de dados da campanha. Servidor e cliente usam os mesmos tipos.
+import type { Body } from "./body.ts";
 
 export type Role = "gm" | "player";
 export type Layer = "map" | "tokens" | "gm";
@@ -71,6 +72,7 @@ export interface Page {
   music?: string[];      // trilha da cena (ids de faixas)
   musicReplace?: boolean; // ao levar os jogadores, para as outras músicas
   source?: WorldLink;    // lugar gerado que virou esta página (marcadores levam até ela)
+  regiao?: string;       // nação de Nightfall onde a cena acontece (mercado da mesa); vazio = espaço em branco
 }
 
 export interface Aura { radius: number; color: string }               // raio em unidades da página
@@ -84,7 +86,7 @@ export interface Tpl { type: TemplateType; ox: number; oy: number; size: number;
 export type GraphicKind = "image" | "token" | "text" | "path" | "shape" | "template" | "card";
 
 export interface WorldLink {
-  kind: "dungeon" | "cave" | "city" | "region";
+  kind: "dungeon" | "cave" | "city" | "region" | "building" | "wild" | "ship";
   seed: string;
   params: Record<string, unknown>;
   label: string;
@@ -111,6 +113,7 @@ export interface Graphic {
   controlledBy: string[]; // ids de jogadores ou "all"
   bar?: { value: number; max: number } | null;
   markers?: string[];    // condições
+  corpo?: Body;          // boneco do token com vida própria ou sem ficha (com ficha vinculada, fica na ficha)
   aura?: Aura | null;
   vision?: Vision | null;
   light?: Light | null;
@@ -139,7 +142,9 @@ export interface Character {
 
 export type FieldType =
   | "text" | "number" | "textarea" | "checkbox"
-  | "resource" | "computed" | "attribute" | "skill" | "roll" | "list";
+  | "resource" | "computed" | "attribute" | "skill" | "roll" | "list"
+  | "body"  // boneco do corpo (dados em data.corpo)
+  | "scar"; // botão que rola a cicatriz no servidor (Nightfall)
 
 export interface SheetField {
   type: FieldType;
@@ -259,6 +264,22 @@ export interface Colls {
   handouts: Record<string, Handout>;
   assets: Record<string, Asset>;
   decks: Record<string, Deck>;
+  maps: Record<string, MapDoc>;
+}
+
+/**
+ * Mapa gerado editado à mão (só o mestre recebe): o lugar (gerador, semente, parâmetros) e as edições.
+ * id = mapId(...) em client/gen/edits.ts: reabrir o mesmo lugar (marcador, página) traz as edições de volta.
+ */
+export interface MapDoc {
+  id: string;
+  kind: string;
+  seed: string;
+  params: Record<string, unknown>;
+  label: string;
+  edits?: unknown;    // MapEdits (objetos, pintura, paredes, portas, textos)
+  dungeon?: unknown;  // masmorra/interior com salas e portas editadas (Dungeon sem o mapa de células)
+  updatedAt: number;
 }
 
 export type CollName = keyof Colls;
@@ -266,7 +287,7 @@ export type Entity<C extends CollName> = Colls[C][string];
 
 export const COLL_NAMES: CollName[] = [
   "settings", "players", "pages", "graphics", "characters",
-  "templates", "chat", "tracks", "handouts", "assets", "decks",
+  "templates", "chat", "tracks", "handouts", "assets", "decks", "maps",
 ];
 
 /** Tipos de gráfico que jogadores podem criar e apagar (desenhos e moldes). */

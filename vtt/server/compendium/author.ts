@@ -32,17 +32,20 @@ const HOW = {
   ranged: "Ataque à distância com arma",
   both: "Ataque corpo a corpo ou à distância com arma",
   power: "Ataque de poder à distância",
+  spell: "Ataque mágico à distância",
+  touch: "Ataque mágico corpo a corpo",
 };
+export type How = keyof typeof HOW;
 
 /**
  * Ataque com jogada: o texto e os botões (acerto / dano) da ficha.
  * reach: "1,5 m" (corpo a corpo) ou "24/96 m" (à distância). plus: dano extra de outro tipo.
  */
 export function hit(
-  name: string, how: keyof typeof HOW, atk: number, reach: string, dmg: string, type: string,
+  name: string, how: How, atk: number, reach: string, dmg: string, type: string,
   o: { plus?: [string, string]; extra?: string; targets?: string } = {},
 ): Monster["actions"][number] {
-  const where = how === "ranged" || how === "power" ? `distância ${reach}` : `alcance ${reach}`;
+  const where = how === "ranged" || how === "power" || how === "spell" ? `distância ${reach}` : `alcance ${reach}`;
   const plus = o.plus ? ` mais ${dmgText(o.plus[0], o.plus[1])}` : "";
   return {
     name, atk, dmg: o.plus ? `${dmg}+${o.plus[0]}` : dmg,
