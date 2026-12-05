@@ -140,3 +140,81 @@ test("ficha web → .txt → importador: raça, origem, CA, ataques com fórmula
   // e a ficha do VTT sai com o PV da fórmula
   assert.equal(toData(b, back.data).hp_max, derived(s).hpMax);
 });
+
+test("panela: faixas do d20, receita, mistura sorteada, improviso e o buff do Cozinheiro", async () => {
+  const { cozinhar, metade, faixaDe, receitaDaMistura, INGREDIENTES, RECEITAS } = await import("../shared/culinaria.ts");
+  const base = { cozinheiro: false, bonus: 0, sabe: [] as string[], utensilios: ["panela"] };
+  assert.deepEqual([1, 5, 6, 10, 11, 20].map(faixaDe), ["ruim", "ruim", "pouco", "pouco", "normal", "normal"]);
+  assert.equal(metade("1d12+4"), "1d6+2");
+  assert.equal(metade("20"), "10");
+  assert.equal(metade("2d6"), "2d3");
+  // receita conhecida (marmita: terroso, umami, gorduroso = equilíbrio +1): normal, pouco (metade) e ruim (0)
+  const marm = { itens: { arroz: 1, feijao: 1, ovos: 1 }, receita: "marmita", ...base, sabe: ["marmita"] };
+  assert.deepEqual([cozinhar({ ...marm, d20: 15 }).efeito, cozinhar({ ...marm, d20: 8 }).efeito, cozinhar({ ...marm, d20: 3 }).efeito], ["1d12+4", "1d6+2", "0"]);
+  assert.equal(cozinhar({ ...marm, d20: 15 }).porcoes, 3);
+  assert.equal(cozinhar({ ...marm, d20: 20 }).porcoes, 4); // natural 20: sobra uma porção
+  assert.throws(() => cozinhar({ ...marm, sabe: [], d20: 15 }), /não conhece/);
+  // comida grande: só Cozinheiro (que conhece todas as comuns)
+  const fei = { itens: { feijao: 1, carne_seca: 1, linguica: 1, porco: 1, farinha: 1, couve: 1, laranja: 1, temperos: 1 }, receita: "feijoada", ...base, sabe: ["feijoada"] };
+  assert.throws(() => cozinhar({ ...fei, d20: 20 }), /só o Cozinheiro/);
+  const chef = { ...fei, cozinheiro: true, bonus: 4, sabe: [] as string[] };
+  assert.equal(cozinhar({ ...chef, d20: 20 }).efeito, "20");
+  assert.equal(cozinhar({ ...chef, d20: 1, bonus: 0 }).faixa, "pouco"); // Cozinheiro nunca sai ruim
+  assert.equal(cozinhar({ ...chef, itens: { ...fei.itens, bota_velha: 1 }, d20: 20 }).faixa, "ruim"); // salvo ingrediente "sempre ruim"
+  assert.throws(() => cozinhar({ ...marm, itens: { arroz: 1, feijao: 1 }, d20: 15 }), /Falta na panela/);
+  // mistura certa sem receita: só com total alto; aprende
+  const mix = { itens: { arroz: 1, feijao: 1, ovos: 1 }, ...base };
+  assert.equal(receitaDaMistura(mix.itens, false), "marmita");
+  const sorte = cozinhar({ ...mix, d20: 16 });
+  assert.deepEqual([sorte.como, sorte.nome, sorte.aprendeu], ["sorte", "Marmita", "marmita"]);
+  assert.equal(cozinhar({ ...mix, d20: 12 }).como, "improviso"); // 13 < 14: quase
+  assert.equal(receitaDaMistura(fei.itens, false), null);
+  assert.equal(receitaDaMistura(fei.itens, true), "feijoada");
+  // improviso: sempre ruim estraga, sempre bom salva, neutro depende do d20
+  assert.equal(cozinhar({ itens: { batata: 2, lama: 1 }, ...base, d20: 20 }).faixa, "ruim");
+  assert.equal(cozinhar({ itens: { batata: 1, cebola: 1, ervas: 1 }, ...base, d20: 1 }).faixa, "pouco");
+  assert.equal(cozinhar({ itens: { batata: 1, cebola: 1 }, ...base, d20: 1 }).faixa, "ruim");
+  assert.throws(() => cozinhar({ itens: {}, ...base, d20: 10 }), /pelo menos um/);
+  for (const r of Object.values(RECEITAS)) for (const i of Object.keys(r.ingredientes)) assert.ok(INGREDIENTES[i], i);
+  assert.ok(Object.values(INGREDIENTES).some((i) => i.qual === "ruim" && i.sempre) && Object.values(INGREDIENTES).some((i) => i.qual === "bom" && i.sempre));
+});
+
+test("panela: utensílios dão capacidade, técnica e bônus; sabores variados dão equilíbrio; tempo em combate", async () => {
+  const { cozinhar, cozinhaDe, perfilSabor, tempoDe, receitasConhecidas, UTENSILIOS, SABORES, INGREDIENTES, RECEITAS } = await import("../shared/culinaria.ts");
+  const base = { cozinheiro: false, bonus: 0, sabe: [] as string[] };
+  // capacidade: lata na fogueira = 6; panela 10; caldeirão 16; caldeirão de bruxa 18
+  assert.equal(cozinhaDe([]).cap, 6);
+  assert.deepEqual([cozinhaDe(["panela"]).cap, cozinhaDe(["panela", "caldeirao"]).cap, cozinhaDe(["caldeirao_bruxa"]).cap], [10, 16, 18]);
+  assert.throws(() => cozinhar({ itens: { batata: 7 }, ...base, d20: 10 }), /no máximo 6/);
+  assert.doesNotThrow(() => cozinhar({ itens: { batata: 7 }, ...base, utensilios: ["panela"], d20: 10 }));
+  // bônus de utensílio soma e tem teto +3; tempo tem piso −2
+  assert.equal(cozinhaDe(["faca", "kit_tempero", "forno", "caldeirao", "grelha_lava"]).bonus, 3);
+  assert.equal(cozinhaDe(["pressao", "fogareiro_diesel", "panela"]).tempo, -2);
+  // técnica: omelete sem frigideira perde 3; com frigideira não
+  const om = { itens: { ovos: 2, temperos: 1 }, receita: "omelete", ...base, sabe: ["omelete"], d20: 12 };
+  assert.equal(cozinhar({ ...om, utensilios: ["panela"] }).total, 12 + 1 - 3); // equilíbrio +1 (gorduroso, salgado, umami)
+  assert.equal(cozinhar({ ...om, utensilios: ["frigideira"] }).total, 12 + 1);
+  assert.match(cozinhar({ ...om, utensilios: ["panela"] }).notas.join(" "), /Sem utensílio para fritar/);
+  assert.equal(cozinhar({ ...om, utensilios: ["frigideira", "faca"] }).total, 12 + 1 + 1);
+  // equilíbrio: 1–2 sabores = 0; 3 = +1; 5 ou mais = +3; ingredientes ruins não contam
+  assert.equal(perfilSabor({ arroz: 1 }).equilibrio, 0);
+  assert.equal(perfilSabor({ arroz: 1, feijao: 1, ovos: 1 }).equilibrio, 1);
+  assert.equal(perfilSabor({ feijao: 1, carne_seca: 1, laranja: 1, pimenta: 1, couve: 1, linguica: 1 }).equilibrio, 3);
+  assert.equal(perfilSabor({ arroz: 1, cogumelo_roxo: 1 }).sabores.includes("amargo"), false);
+  assert.ok(Object.keys(INGREDIENTES).every((id) => (SABORES[id] ?? []).length >= 1), "todo ingrediente tem sabor");
+  // tempo em combate: o da receita, −1 para o Cozinheiro, −1 pela panela de pressão, no mínimo 1; mistura = 2
+  assert.deepEqual([tempoDe("feijoada", false), tempoDe("feijoada", true), tempoDe("feijoada", true, ["pressao"]), tempoDe("marmita", true, ["pressao"])], [3, 2, 1, 1]);
+  assert.deepEqual([tempoDe(undefined, false), tempoDe(undefined, true)], [2, 1]);
+  // receitas regionais: nem o Cozinheiro sabe de graça
+  assert.ok(receitasConhecidas(true, []).includes("feijoada") && !receitasConhecidas(true, []).includes("caldo_abissal"));
+  assert.ok(receitasConhecidas(false, ["caldo_abissal"]).includes("caldo_abissal"));
+  const abissal = { itens: { lula: 1, algas: 1, peixe: 1, temperos: 1 }, receita: "caldo_abissal", cozinheiro: true, bonus: 3, sabe: [] as string[], utensilios: ["panela"], d20: 15 };
+  assert.throws(() => cozinhar(abissal), /não conhece/);
+  assert.equal(cozinhar({ ...abissal, sabe: ["caldo_abissal"] }).faixa, "normal");
+  // toda receita tem técnica e as regionais têm nação; todo utensílio tem dado coerente
+  for (const [id, r] of Object.entries(RECEITAS)) {
+    assert.ok(r.tecnica, `${id} sem técnica`);
+    if (r.regional) assert.ok(r.so?.length, `${id} sem nação`);
+  }
+  for (const u of Object.values(UTENSILIOS)) assert.ok(u.preco > 0 && u.nome && u.desc && u.cap >= 0);
+});

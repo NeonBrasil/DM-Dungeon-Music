@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Character } from "../../shared/types.ts";
 import { COMP_SYSTEMS, type CompSystem, type Item, type Monster, rowForTemplate, weaponChoices, weaponRows } from "../../shared/compendium.ts";
+import { guardarNaLista } from "../../shared/lugares.ts";
 import { api, game, useColl } from "../game.ts";
 import { canControl, ui } from "../table/ui.ts";
 import { Icon } from "../ui/Icon.tsx";
@@ -273,8 +274,9 @@ function ItemBlock({ it }: { it: Item }) {
   const base = choices.find((b) => b.id === baseId) ?? choices[0];
   const wRows = base ? weaponRows(it, base) : [];
   const weapon = wRows.length > 0;
-  const field = weapon ? "attacks" : it.use ? "consumiveis" : "equipment";
-  const has = (c: Character) => findTemplate(c.template, templates).sections.some((s) => s.fields.some((f) => f.id === field));
+  const field = weapon || it.ammo ? "attacks" : it.use ? "consumiveis" : it.list ?? "equipment";
+  // item comum vai para o equipamento (D&D, SW5e) ou, na ficha Nightfall, para o inventário
+  const has = (c: Character) => findTemplate(c.template, templates).sections.some((s) => s.fields.some((f) => f.id === field || (field === "equipment" && f.id === "inventario")));
   const targets = useMemo(() => Object.values(characters).filter(has).sort((a, b) => a.name.localeCompare(b.name)), [characters, templates, field]);
   const [target, setTarget] = useState("");
   const stats = [
@@ -297,10 +299,23 @@ function ItemBlock({ it }: { it: Item }) {
         ? rows.map((r, k) => (k === i ? { ...r, qtd: (Number(r.qtd) || 0) + 1 } : r))
         : [...rows, { name: it.name, qtd: 1, efeito: it.use.expr, recurso: it.use.res, uso: it.use.turn }];
       api.update("characters", ch.id, { "data.consumiveis": next });
+    } else if (it.ammo) {
+      // cartuchos: somam na munição da arma com o nome certo
+      const rows = (ch.data.attacks as Record<string, unknown>[] | undefined) ?? [];
+      const at = rows.findIndex((r) => String(r.name ?? "").toLowerCase().includes(it.ammo!.for.toLowerCase()));
+      if (at < 0) return toast(`${ch.name} não tem ${it.ammo.for} na lista de ataques.`);
+      api.update("characters", ch.id, { "data.attacks": rows.map((r, k) => (k === at ? { ...r, qtd: (Number(r.qtd) || 0) + it.ammo!.qtd } : r)) });
+    } else if (it.list && it.ref) {
+      try {
+        api.update("characters", ch.id, { [`data.${it.list}`]: guardarNaLista(ch.data, it.list, it.ref) });
+      } catch (e) {
+        return toast((e as Error).message);
+      }
     } else {
-      const prev = String(ch.data.equipment ?? "").trimEnd();
+      const key = ch.data.equipment !== undefined || ch.template !== "nightfall" ? "equipment" : "inventario";
+      const prev = String(ch.data[key] ?? "").trimEnd();
       const entry = it.ac ? `${it.name} (CA ${it.ac})` : it.name;
-      api.update("characters", ch.id, { "data.equipment": prev ? `${prev}\n${entry}` : entry });
+      api.update("characters", ch.id, { [`data.${key}`]: prev ? `${prev}\n${entry}` : entry });
     }
     toast(`${it.name} → ${ch.name}`);
   };
@@ -344,10 +359,10 @@ function ItemBlock({ it }: { it: Item }) {
           <select className="input small" style={{ width: "auto" }} value={target || targets[0].id} onChange={(e) => setTarget(e.target.value)}>
             {targets.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <button className="btn small primary" onClick={give}>{weapon ? "Dar como ataque" : it.use ? "Dar ao personagem" : "Pôr no equipamento"}</button>
+          <button className="btn small primary" onClick={give}>{weapon ? "Dar como ataque" : it.use || it.list || it.ammo ? "Dar ao personagem" : "Pôr no equipamento"}</button>
         </div>
       ) : (
-        <span className="small muted">Nenhuma ficha com {weapon ? "ataques" : it.use ? "consumíveis" : "campo de equipamento"}{it.use ? "" : " (D&D 5e ou SW5e)"}.</span>
+        <span className="small muted">Nenhuma ficha com {weapon || it.ammo ? "ataques" : it.use ? "consumíveis" : it.list === "pecas" || it.list === "planos" ? "oficina" : it.list ? "culinária" : "campo de equipamento"}{it.use || it.list || it.ammo ? "" : " (D&D 5e, SW5e ou Nightfall)"}.</span>
       )}
     </div>
   );

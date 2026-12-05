@@ -40,6 +40,14 @@ export type C2S =
   | { t: "consume"; characterId: string; list: string; row: number; secret?: boolean }
   // cicatriz (Nightfall): o servidor rola 1d20 (quanto menor, melhor), põe na lista e marca a parte no boneco
   | { t: "scar"; characterId: string; secret?: boolean }
+  // culinária (Nightfall): o servidor rola o d20 da panela, gasta a despensa e põe as porções nos consumíveis
+  | { t: "cook"; characterId: string; itens: Record<string, number>; receita?: string; secret?: boolean }
+  // serve o prato que ficou no fogo durante o combate (só quando as rodadas passaram)
+  | { t: "serve"; characterId: string; secret?: boolean }
+  // oficina do ferreiro (Nightfall): junta as peças da lista Peças e põe a arma na lista de ataques
+  | { t: "forge"; characterId: string; projeto: string }
+  // compra num lugar da cidade (Page.lugares): o servidor confere o preço da nação, tira PO da ficha e põe o item
+  | { t: "buy"; characterId: string; pageId: string; lugar: string; item: string }
   | {
     t: "deck"; op: DeckOp; deckId?: string; cardId?: string; graphicId?: string;
     to?: string; pageId?: string; x?: number; y?: number; faceUp?: boolean;

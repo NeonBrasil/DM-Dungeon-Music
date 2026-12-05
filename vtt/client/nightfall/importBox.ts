@@ -2,7 +2,8 @@
 // Rótulos com o valor na mesma linha ("CA: 15") ou na próxima linha com texto ("Alinhamento\n\nNeutro e Bom").
 // Os números escritos na ficha (PV, CA, ataques) valem mais que as fórmulas; o resto do texto vai para os campos de texto.
 import { ATTRS, CLASSES, ERAS, ORIGINS, RACES, findByName, nameKey, parseTrait, type Attr } from "./rules.ts";
-import { derived, newState, type NfState } from "./state.ts";
+import { derived, findSubclass, newState, type NfState } from "./state.ts";
+import { subclassesOf } from "./subclasses.ts";
 import { NATIONS } from "./world.ts";
 
 type Row = Record<string, unknown>;
@@ -86,8 +87,9 @@ export function parseBoxTxt(text: string): BoxImport {
   s.nome = label(pers, "nome") || headLines[0] || "";
   s.jogador = label(pers, "jogador");
   const classe = label(pers, "classe") || (headLines[1] ?? "").split("•")[0].replace(/\d+/g, "");
-  const subclass = /\(([^)]+)\)/.exec(classe)?.[1]?.trim() || ((headLines[1] ?? "").split("•")[1] ?? "").trim();
+  const subclass = label(pers, "subclasse") || /\(([^)]+)\)/.exec(classe)?.[1]?.trim() || ((headLines[1] ?? "").split("•")[1] ?? "").trim();
   s.classe = findByName(CLASSES, classe.replace(/\(.*\)/, ""));
+  s.subclasse = findSubclass(s.classe, subclass);
   s.raca = findByName(RACES, label(pers, "raca") || (headLines[1] ?? "").split("•")[2] || "");
   s.nivel = Math.max(1, Math.min(20, parseInt(label(pers, "nivel")) || parseInt((headLines[1] ?? "").replace(/^\D+/, "")) || 1));
   s.xp = parseInt(label(pers, "xp").replace(/\D/g, "")) || 0;
@@ -173,7 +175,7 @@ export function parseBoxTxt(text: string): BoxImport {
 
   // o que as regras refazem sozinhas não vira texto repetido: resistências e habilidades que são só as da classe
   take("resistencias");
-  const own = CLASSES[s.classe]?.habilidades ?? [];
+  const own = [...(CLASSES[s.classe]?.habilidades ?? []), ...Object.values(subclassesOf(s.classe)).flatMap((sc) => sc.habilidades)];
   const habs = lines(sec("habilidades de classe")).filter((l) => l.startsWith("•"));
   if (habs.length && habs.every((l) => own.some((h) => nameKey(l).startsWith(nameKey(h.nome))))) take("habilidades de classe");
   // seções de classe/subclasse/poderes vão para "Magias e anotações de poder"; o resto, para Anotações

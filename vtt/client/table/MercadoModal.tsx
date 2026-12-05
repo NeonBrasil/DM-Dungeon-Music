@@ -3,6 +3,7 @@
 import { NATIONS, TERRAS, type Terra } from "../nightfall/world.ts";
 import { Mercado } from "../nightfall/Mercado.tsx";
 import { Modal } from "../ui/Window.tsx";
+import { Lugares } from "./Lugares.tsx";
 import type { Page } from "../../shared/types.ts";
 
 export function MercadoModal({ page, gm, onClose }: { page: Page | null; gm: boolean; onClose: () => void }) {
@@ -14,6 +15,7 @@ export function MercadoModal({ page, gm, onClose }: { page: Page | null; gm: boo
           <>
             <p className="small muted" style={{ margin: 0 }}>{TERRAS[n.terra].nome} · {n.resumo}</p>
             <Mercado nacao={page!.regiao!} />
+            <Lugares page={page!} gm={gm} />
           </>
         ) : (
           <p style={{ margin: 0 }}>

@@ -46,6 +46,10 @@ export interface Item {
   desc?: string;
   use?: { expr: string; res: string; turn: string }; // consumível: efeito (dado ou número), recurso ("PV", "Mana") e uso ("Turno inteiro", "Ação bônus"…)
   magic?: MagicInfo;       // arma mágica (vira linha de ataque com o bônus)
+  /** Nightfall: "Dar ao personagem" põe numa lista da ficha; `ref` é o id dentro do catálogo da lista (ingrediente, peça, utensílio, plano, receita). */
+  list?: "pecas" | "ingredientes" | "utensilios" | "planos" | "receitas";
+  ref?: string;
+  ammo?: { for: string; qtd: number }; // munição: soma na quantidade da arma com este nome, na lista de Ataques
 }
 
 /** Linha da lista de Ataques da ficha D&D / SW5e. `dice` = dano sem o modificador de atributo (para rolar no compêndio). */

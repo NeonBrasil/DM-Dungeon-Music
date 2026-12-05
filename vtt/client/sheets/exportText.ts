@@ -75,7 +75,7 @@ function nightfallText(ch: Character, t: SheetTemplate): string {
   const saves = t.sections.flatMap((s) => s.fields).filter((f) => f.type === "skill" && f.id?.startsWith("save_"))
     .map((f) => `${(f.label ?? "").padEnd(14)} ${signed(n(f.id!))}`).join("\n");
   const habs = rowsOf(d, "habilidades").map((h) => join(
-    `• ${str(h.name)}${str(h.custo) ? ` (${str(h.custo)})` : ""}`,
+    `• ${str(h.name)}${str(h.custo) ? ` (${str(h.custo)})` : ""}${Number(h.usos_max) > 0 ? ` [usos ${Number(h.usos) || 0}/${Number(h.usos_max)}]` : ""}`,
     str(h.efeito) && `  ${str(h.efeito)}`,
     [str(h.teste) && `Teste: ${shown(t, d, h.teste, h)}`, str(h.dano) && `Dano/cura: ${shown(t, d, h.dano, h)}`].filter(Boolean).map((x) => `  ${x}`).join(" · "),
   )).join("\n");
@@ -86,6 +86,7 @@ function nightfallText(ch: Character, t: SheetTemplate): string {
     str(d.jogador) && `Jogador: ${str(d.jogador)}`,
     str(d.raca) && `Raça: ${str(d.raca)}`,
     str(d.classe) && `Classe: ${str(d.classe)}`,
+    str(d.subclasse) && `Subclasse: ${str(d.subclasse)}`,
     `Nível: ${nivel}`,
     `XP: ${n("xp")}`,
     str(d.origem) && `Origem: ${str(d.origem)}`,
@@ -109,6 +110,10 @@ function nightfallText(ch: Character, t: SheetTemplate): string {
     section("Origem", str(d.tracos_origem)),
     section("Equipamentos", join(Number(d.po) ? `Dinheiro: ${Number(d.po)} PO` : "", str(d.inventario))),
     section("Consumíveis", consumables(d)),
+    section("Despensa", rowsOf(d, "ingredientes").map((r) => `• ${str(r.name)} · Qtd: ${Number(r.qtd) || 0}`).join("\n")),
+    section("Receitas conhecidas", rowsOf(d, "receitas").map((r) => `• ${str(r.name)}`).join("\n")),
+    section("Peças da oficina", rowsOf(d, "pecas").map((r) => `• ${str(r.name)} · Qtd: ${Number(r.qtd ?? 1) || 0}`).join("\n")),
+    section("Posses", rowsOf(d, "posses").map((r) => `• ${str(r.name)}${str(r.tipo) ? ` · ${str(r.tipo)}` : ""}${str(r.local) ? ` · ${str(r.local)}` : ""}`).join("\n")),
     section("Magias e anotações de poder", str(d.magias)),
     section("Personagem", person),
     section("Personalidade", persona),

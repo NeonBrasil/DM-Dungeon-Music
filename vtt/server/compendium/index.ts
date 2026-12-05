@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Item, Monster } from "../../shared/compendium.ts";
 import { CULINARIA_ITEMS } from "./culinaria.ts";
+import { OFICINA_ITEMS } from "./oficina.ts";
+import { LOJA_ITEMS } from "./lugares.ts";
 import { DND_BESTIARY } from "./dnd-bestiary.ts";
 import { DND_ITEMS } from "./dnd-items.ts";
 import { withExtraAttacks } from "./extra-attacks.ts";
@@ -26,6 +28,8 @@ const SOURCES: Record<string, () => string> = {
     ...DND_POTIONS,
     ...DND_ITEMS,
     ...CULINARIA_ITEMS,
+    ...OFICINA_ITEMS,
+    ...LOJA_ITEMS,
   ]),
   "bestiary-sw": () => JSON.stringify(withExtraAttacks(SW_BESTIARY, "sw")),
   "items-sw": () => JSON.stringify(SW_ITEMS),

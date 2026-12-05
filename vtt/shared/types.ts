@@ -72,6 +72,7 @@ export interface Page {
   music?: string[];      // trilha da cena (ids de faixas)
   musicReplace?: boolean; // ao levar os jogadores, para as outras músicas
   source?: WorldLink;    // lugar gerado que virou esta página (marcadores levam até ela)
+  lugares?: string[];    // lojas abertas na cidade (sorteadas pelo mestre, shared/lugares.ts)
   regiao?: string;       // nação de Nightfall onde a cena acontece (mercado da mesa); vazio = espaço em branco
 }
 
@@ -144,7 +145,13 @@ export type FieldType =
   | "text" | "number" | "textarea" | "checkbox"
   | "resource" | "computed" | "attribute" | "skill" | "roll" | "list"
   | "body"  // boneco do corpo (dados em data.corpo)
-  | "scar"; // botão que rola a cicatriz no servidor (Nightfall)
+  | "scar"   // botão que rola a cicatriz no servidor (Nightfall)
+  | "progresso" // Nightfall: XP, próximo nível, botão de subir e tabela de níveis
+  | "subclasse" // Nightfall: menu para escolher a subclasse na ficha (troca pede confirmação)
+  | "aviso"  // Nightfall: avisos calculados da ficha (XP para subir de nível, subclasse por escolher)
+  | "forge" // Nightfall: abre a oficina do ferreiro
+  | "cook"  // Nightfall: abre a panela (culinária)
+  | "rest";  // Nightfall: botões de descanso curto, longo e nova sessão (devolvem usos, PV, mana e destino)
 
 export interface SheetField {
   type: FieldType;
@@ -160,6 +167,7 @@ export interface SheetField {
   columns?: SheetField[]; // list: colunas de cada linha
   hint?: string;         // dica curta (ex.: "só treinada")
   bonus?: boolean;       // skill d20: mostra campo editável `${id}_bonus` (ex.: aptidão da vocação)
+  showIf?: string;       // coluna de lista: só aparece na linha em que este outro campo da linha tem valor (ex.: usos)
   consume?: boolean;     // roll numa lista: botão "Consumir" (gasta 1 da linha e o efeito restaura um recurso: PV, mana…)
 }
 

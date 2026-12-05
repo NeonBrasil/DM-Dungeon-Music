@@ -14,6 +14,16 @@ import { FormulaHelp } from "./FormulaHelp.tsx";
 import { findTemplate } from "./templates.ts";
 import { BodyDoll } from "./BodyDoll.tsx";
 import { DownloadSheet } from "./DownloadSheet.tsx";
+import { avisosDe } from "../nightfall/avisos.ts";
+import { levelPatch } from "../nightfall/state.ts";
+import { nivelPorXp, textoSubida } from "../nightfall/niveis.ts";
+import { SUBCLASS_LEVEL, subclassesOf } from "../nightfall/subclasses.ts";
+import { toast } from "../ui/Toast.tsx";
+import { Progresso } from "./Progresso.tsx";
+import { SubclasseModal } from "./SubclasseModal.tsx";
+import { Cozinha } from "./Cozinha.tsx";
+import { Oficina } from "./Oficina.tsx";
+import { restRows } from "../nightfall/usos.ts";
 
 const PROF_ICON = ["○", "●", "◆"];
 
@@ -42,10 +52,24 @@ export function SheetWindow({ id }: { id: string }) {
   const tokens = Object.values(graphics).filter((g) => g.characterId === id);
   const graphicId = (tokens.find((g) => selected.includes(g.id)) ?? tokens[0])?.id;
   const ctx: RollCtx = { character: ch, template: t, mode, secret, graphicId };
-  const set = (fid: string, v: unknown) => api.update("characters", id, {
-    [`data.${fid}`]: v,
-    ...(fid === "corpo" ? bodyPatch(v, ch.data.cicatrizes) : fid === "cicatrizes" ? bodyPatch(ch.data.corpo, v) : {}),
-  });
+  const set = (fid: string, v: unknown) => {
+    // Nightfall: o nível sobe sozinho quando o XP alcança o próximo (e mexer no nível à mão também refaz PV, mana e habilidades)
+    let nivelPatch: Record<string, unknown> = {};
+    if (ch.data.nf_classe && (fid === "xp" || fid === "nivel")) {
+      const atual = Math.max(1, Number(ch.data.nivel) || 1);
+      const alvo = fid === "nivel" ? Math.max(1, Math.min(20, Math.trunc(Number(v)) || 1)) : Math.max(atual, nivelPorXp(Number(v) || 0));
+      if (alvo !== atual) {
+        const p = levelPatch(ch.data, alvo);
+        nivelPatch = Object.fromEntries(Object.entries(p).map(([k, x]) => [`data.${k}`, x]));
+        toast(textoSubida(ch.name, ch.data, p));
+      }
+    }
+    api.update("characters", id, {
+      [`data.${fid}`]: v,
+      ...nivelPatch,
+      ...(fid === "corpo" ? bodyPatch(v, ch.data.cicatrizes) : fid === "cicatrizes" ? bodyPatch(ch.data.corpo, v) : {}),
+    });
+  };
 
   const onAvatar = async (file: File | undefined) => {
     if (!file) return;
@@ -330,6 +354,31 @@ function FieldView({ f, ch, t, ctx, calc, editable, set, cocMod }: FieldProps) {
           <BodyDoll body={val} scars={ch.data.cicatrizes} speed={ch.data.deslocamento ?? ch.data.speed} editable={editable} onChange={(b) => set(id, b)} />
         </div>
       );
+    case "aviso":
+      return <Avisos data={ch.data} />;
+    case "progresso":
+      return <Progresso ch={ch} editable={editable} />;
+    case "subclasse":
+      return <SubclasseCampo ch={ch} editable={editable} label={label} />;
+    case "rest": {
+      // devolve os usos das habilidades; descanso longo e nova sessão também enchem PV, mana e destino
+      const rest = (tipo: "curto" | "longo" | "sessao") => {
+        const patch: Record<string, unknown> = { "data.habilidades": restRows((ch.data.habilidades as Row[]) ?? [], tipo) };
+        if (tipo !== "curto") for (const k of ["hp", "mana", "destino"]) if (ch.data[`${k}_max`] !== undefined) patch[`data.${k}`] = ch.data[`${k}_max`];
+        api.update("characters", ch.id, patch);
+      };
+      return (
+        <div className="row wrap" style={{ gridColumn: "1 / -1", gap: 6 }}>
+          <button className="btn small" disabled={!editable} title="Devolve os usos de 'descanso curto', combate e turno" onClick={() => rest("curto")}>Descanso curto</button>
+          <button className="btn small" disabled={!editable} title="Devolve os usos de descanso, enche PV, mana e destino" onClick={() => rest("longo")}>Descanso longo</button>
+          <button className="btn small" disabled={!editable} title="Tudo do descanso longo, mais os usos por sessão" onClick={() => rest("sessao")}>Nova sessão</button>
+        </div>
+      );
+    }
+    case "forge":
+      return <ForgeButton ch={ch} editable={editable} label={label} />;
+    case "cook":
+      return <CookButton ch={ch} secret={ctx.secret} editable={editable} label={label} />;
     case "scar":
       return (
         <button className="btn small" style={span} disabled={!editable} title="O servidor rola 1d20, põe a cicatriz na lista e marca a parte no boneco"
@@ -338,6 +387,59 @@ function FieldView({ f, ch, t, ctx, calc, editable, set, cocMod }: FieldProps) {
         </button>
       );
   }
+}
+
+function CookButton({ ch, secret, editable, label }: { ch: Character; secret: boolean; editable: boolean; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ gridColumn: "1 / -1" }}>
+      <button className="btn small primary" disabled={!editable} onClick={() => setOpen(true)}>{label}</button>
+      {open && <Cozinha ch={ch} secret={secret} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Subclasse na ficha: não se digita; o botão abre o menu com cada caminho e suas evoluções, e trocar depois de escolhida pede confirmação. */
+function SubclasseCampo({ ch, editable, label }: { ch: Character; editable: boolean; label: string }) {
+  const classe = String(ch.data.nf_classe ?? "");
+  const nivel = Number(ch.data.nivel) || 1;
+  const subs = subclassesOf(classe);
+  const atual = String(ch.data.nf_subclasse ?? "");
+  const [aberto, setAberto] = useState(false);
+  let body;
+  if (!Object.keys(subs).length) body = <span className="muted small">{String(ch.data.subclasse ?? "") || "—"}</span>;
+  else if (nivel < SUBCLASS_LEVEL) body = <span className="muted small">a partir do nível {SUBCLASS_LEVEL}</span>;
+  else {
+    body = (
+      <div className="row" style={{ gap: 6 }}>
+        {subs[atual] ? <b title={subs[atual].resumo}>{subs[atual].nome}</b> : <span className="muted small">não escolhida</span>}
+        {editable && <button type="button" className="btn small primary" onClick={() => setAberto(true)}>{subs[atual] ? "Trocar…" : "Escolher…"}</button>}
+      </div>
+    );
+  }
+  return (
+    <div className="sf">
+      <span>{label}</span>
+      {body}
+      {aberto && <SubclasseModal ch={ch} onClose={() => setAberto(false)} />}
+    </div>
+  );
+}
+
+function Avisos({ data }: { data: Record<string, unknown> }) {
+  const turns = useColl("settings").main?.turns;
+  const msgs = avisosDe(data, turns);
+  return msgs.length ? <div style={{ gridColumn: "1 / -1" }}>{msgs.map((m) => <div key={m} className="nf-warn">⚠ {m}</div>)}</div> : null;
+}
+
+function ForgeButton({ ch, editable, label }: { ch: Character; editable: boolean; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ gridColumn: "1 / -1" }}>
+      <button className="btn small primary" disabled={!editable} onClick={() => setOpen(true)}>{label}</button>
+      {open && <Oficina ch={ch} onClose={() => setOpen(false)} />}
+    </div>
+  );
 }
 
 function RollBtn({ onClick }: { onClick: () => void }) {
@@ -353,6 +455,7 @@ function ListField({ f, rows, t, ch, ctx, editable, cocMod, onChange }: {
 }) {
   const cols = f.columns ?? [];
   const dataCols = cols.filter((c) => c.type !== "roll");
+  const hasUses = (r: Row) => Number(r.usos_max) > 0;
   const rollCols = cols.filter((c) => c.type === "roll");
   const add = () => {
     const row: Row = {};
@@ -375,7 +478,7 @@ function ListField({ f, rows, t, ch, ctx, editable, cocMod, onChange }: {
             <tr key={i}>
               {dataCols.map((c) => (
                 <td key={c.id}>
-                  {c.type === "checkbox" ? (
+                  {c.showIf && !r[c.showIf] ? null : c.type === "checkbox" ? (
                     <input type="checkbox" checked={!!r[c.id!]} disabled={!editable} onChange={(e) => edit(i, c.id!, e.target.checked)} />
                   ) : (
                     <EditField
@@ -394,6 +497,12 @@ function ListField({ f, rows, t, ch, ctx, editable, cocMod, onChange }: {
               ))}
               {rollCols.length > 0 && (
                 <td className="row" style={{ gap: 3 }}>
+                  {hasUses(r) && (
+                    <button className="btn small" disabled={!editable || Number(r.usos) <= 0} title={`Gasta 1 uso (recarga: ${String(r.rec ?? "")})`}
+                      onClick={() => edit(i, "usos", Math.max(0, (Number(r.usos) || 0) - 1))}>
+                      Usar ({Number(r.usos) || 0})
+                    </button>
+                  )}
                   {rollCols.map((c) => {
                     // rolagem que é só uma coluna da linha (ex.: "@{.dano}") some quando a coluna está vazia
                     const only = /^@\{\.(\w+)\}$/.exec(c.roll ?? "")?.[1];

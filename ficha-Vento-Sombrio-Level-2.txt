@@ -1,0 +1,135 @@
+╔════════════════════════════════════════════════════╗
+║  VENTO SOMBRIO                                     ║
+║  Pirata/Bucaneiro, nível 2 · Tabaxi (Gato Bípede)  ║
+╚════════════════════════════════════════════════════╝
+
+══════════ COMBATE RÁPIDO ══════════
+
+CA: 14
+PV: 12/12
+Destino: 1/1
+Iniciativa: +3
+Movimento: 10,5 m
+Bônus de treino: +2 · Ataque de habilidade: +4 · CD 12
+Conta da CA: Couro batido 12 + DES +2
+
+══════════ ATRIBUTOS ══════════
+
+FOR  6 (-2)
+DES 14 (+2)
+CON 10 (+0)
+INT  8 (-1)
+SAB  6 (-2)
+CAR  9 (-1)
+SOR  8 (-1)
+
+══════════ RESISTÊNCIAS ══════════
+
+Força          -2
+Destreza       +5
+Constituição   +0
+Inteligência   -1
+Sabedoria      -2
+Carisma        +1
+Sorte          -1
+
+══════════ HABILIDADES DE CLASSE ══════════
+
+• Pernas do Mar (Sea Legs) (passiva)
+  Nunca cai em navio, escala cordas sem teste e nada com vantagem.
+• Abordagem (Boarding Action) (1/combate)
+  Salta sobre o inimigo numa corda: ataque com vantagem e derruba.
+  Teste: 2d20kh1 + 4
+• Coragem de Rum (Rum-Fueled Courage) (1 garrafa)
+  Bebe: PV temporários e imune a medo por 1 minuto (desvantagem em INT).
+  Dano/cura: 1d8
+
+══════════ TRAITS RACIAIS ══════════
+
+• Agilidade felina — Iniciativa +1
+• Garras naturais
+• Sempre cai de pé — Res. DES +1
+
+══════════ FRAQUEZAS ══════════
+
+• Distrai-se facilmente
+• Não resiste a coisas brilhantes
+• Terror de pepinos
+• Ódio de água
+Tem pavor de picles, detesta água e não consegue resistir a objetos brilhantes.
+
+══════════ ORIGEM ══════════
+
+Nativo da Terra Superior
++ Sobrevivente de superfície — PV +2
++ Conhece rotas, mercados e quem manda em cada ruína
+− Nunca saiu de Nightfall: não sabe nada do mundo de fora
+
+══════════ EQUIPAMENTOS ══════════
+
+Dinheiro: 75 PO
+Guarda objetos aparentemente inúteis porque representam momentos da infância
+
+══════════ ITENS ══════════
+
+• Mapa riscado do vulcão · Tipo: equipamento · Rotas seguras dentro do vulcão de Pirate Haven, até a passagem para a Terra Inferior. · Origem: Pirate Haven
+• Rapieira · Tipo: arma · Atributo: DES · Dano: 1d8 perfurante · Alcance: 1,5 m · Acerto: +4 · Total: 1d8+2
+• Pistola de pederneira · Tipo: arma · Atributo: DES · Dano: 1d10 perfurante · Alcance: 9/27 m · Qtd: 20 · Acerto: +4 · Total: 1d10+2
+• Adaga · Tipo: arma · Atributo: DES · Dano: 1d4 perfurante · Alcance: 1,5 m · Acerto: +4 · Total: 1d4+2
+• Couro batido · Tipo: armadura · 12 + Des
+• Poção de cura pequena · Tipo: consumível · Qtd: 1 · Efeito: 2d4+2 · Recupera: PV · Uso: Turno inteiro · Raridade: comum
+• Tônico de cura pequeno · Tipo: consumível · Qtd: 2 · Efeito: 5 · Recupera: PV · Uso: Ação bônus · Raridade: comum
+• Ferramentas de ladrão · Tipo: equipamento · Gazuas, lima e espelhinho para fechaduras e armadilhas.
+• Corda de cânhamo (15 m) · Tipo: equipamento · Aguenta até 3 pessoas.
+• Luneta · Tipo: equipamento · Vê coisas distantes como se estivessem a um décimo da distância.
+• Cantil · Tipo: equipamento · 2 litros.
+• Baralho marcado · Tipo: equipamento · Vantagem para trapacear no jogo, se ninguém perceber.
+• Bússola · Tipo: equipamento · Em Nightfall ela gira devagar de vez em quando. Ninguém sabe por quê.
+• Carne seca · Tipo: ingrediente · Salgada e curada; dura meses na mochila.
+
+══════════ PERSONAGEM ══════════
+
+Nome: Vento Sombrio
+Jogador: Rafael
+Raça: Tabaxi (Gato Bípede)
+Classe: Pirata/Bucaneiro
+Nível: 2
+XP: 300
+Origem: Nativo da Terra Superior
+Nação: Pirate Haven
+Alinhamento: Caótico e Neutro
+Antecedente: Órfão de rua
+Idade: 24
+Peso: 60kg
+Epíteto: Tabaxi (Gato Bípede) Pirata/Bucaneiro de Pirate Haven
+
+══════════ PERSONALIDADE ══════════
+
+Ideais
+
+• Liberdade.
+
+Traços
+
+• Distraído, curioso e fascinado por objetos brilhantes. Gosta de apostar e de contar histórias exageradas sobre suas aventuras.
+Tem dificuldade em confiar, especialmente em pessoas que ocupam posições de autoridade.
+Tende a ser muito leal a pessoas que demonstram bondade.
+Não gosta de desperdício.
+
+══════════ HISTÓRIA ══════════
+
+Nascido na Terra Superior, Vento Sombrio nunca conheceu seus pais. Órfão desde muito pequeno, cresceu nas ruas de Pirate Haven, sobrevivendo entre becos, mercados e tavernas. Aprendeu cedo que, naquele lugar, ninguém lhe daria nada de graça.
+
+Durante a infância, viveu de pequenos furtos, trapaças e de tudo que pudesse conseguir sem ser pego. Desenvolveu mãos rápidas, olhos atentos e uma habilidade especial para perceber oportunidades. Objetos brilhantes sempre chamaram sua atenção — e, muitas vezes, acabavam misteriosamente dentro de seus bolsos.
+
+Sem uma família para chamar de sua, encontrou companhia entre outros órfãos e moradores das ruas. Aprendeu a desconfiar de desconhecidos, mas também descobriu que algumas pessoas mereciam sua lealdade.
+
+Aos poucos, começou a frequentar as tavernas do porto, onde ouvia histórias de marinheiros, piratas e exploradores. As histórias sobre tesouros escondidos e terras desconhecidas despertaram nele um desejo enorme de conhecer o mundo.
+
+Quando teve a oportunidade, abandonou a vida nas ruas e embarcou em uma aventura pirata. Aprendeu a manejar uma rapieira e uma pistola de pederneira, desenvolvendo um estilo de combate rápido, malicioso e imprevisível.
+
+Hoje, aos 24 anos, Vento Sombrio continua sendo um espírito livre. Não gosta de autoridades, não aceita receber ordens facilmente e prefere confiar na própria sorte. É distraído, não resiste a objetos brilhantes, tem pavor de pepinos e uma aversão inexplicável à água — algo bastante inconveniente para um pirata.
+
+Ele conhece as histórias sobre o gigantesco vulcão de Pirate Haven e a passagem para a Terra Inferior, mas ainda não se aventurou profundamente por lá.
+
+Vento Sombrio não sonha em ser um herói. Quer encontrar tesouros, conhecer lugares e aproveitar a liberdade que nunca teve quando era apenas mais um órfão esquecido nas ruas.

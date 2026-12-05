@@ -2,12 +2,18 @@
 // Usado pelo criador do VTT (mapa das nações), pelo compêndio do mestre e pelo criador web.
 // Preços em PO. Comida grande é cara de propósito: cura muito, para o grupo todo.
 
-export type Tipo = "carne" | "peixe" | "grao" | "verdura" | "tempero" | "bebida" | "raro";
+import { BASE_CAP, INGREDIENTES_EXTRA, RECEITAS_REGIONAIS, SABORES, TECNICA_NOME, UTENSILIOS, type Sabor, type Tecnica } from "./culinaria-dados.ts";
+export { BASE_CAP, SABORES, SABOR_NOME, UTENSILIOS, TECNICA_NOME, type Sabor, type Tecnica, type Utensilio } from "./culinaria-dados.ts";
+
+export type Tipo = "carne" | "peixe" | "grao" | "verdura" | "tempero" | "bebida" | "raro" | "laticinio" | "lixo";
 export const TIPO_NOME: Record<Tipo, string> = {
   carne: "carnes", peixe: "peixes", grao: "grãos e farinhas", verdura: "verduras e frutas", tempero: "temperos", bebida: "bebidas", raro: "ingredientes raros",
+  laticinio: "laticínios", lixo: "coisas que ninguém devia pôr na panela",
 };
 
-export interface Ingrediente { nome: string; tipo: Tipo; preco: number; desc: string }
+/** Como o ingrediente age na panela de quem não tem receita: bom ajuda, ruim estraga; "sempre" decide sozinho o resultado. */
+export type Qual = "bom" | "neutro" | "ruim";
+export interface Ingrediente { nome: string; tipo: Tipo; preco: number; desc: string; qual?: Qual; sempre?: boolean; so?: string[] }
 
 export const INGREDIENTES: Record<string, Ingrediente> = {
   feijao: { nome: "Feijão preto (saco)", tipo: "grao", preco: 8, desc: "Dá para uma panela grande." },
@@ -29,7 +35,37 @@ export const INGREDIENTES: Record<string, Ingrediente> = {
   cachaca: { nome: "Cachaça", tipo: "bebida", preco: 10, desc: "Para marinar a carne. E o cozinheiro." },
   vinho: { nome: "Vinho", tipo: "bebida", preco: 12, desc: "Para o ensopado. Sobra um gole." },
   cogumelo: { nome: "Cogumelos da Terra Oca", tipo: "raro", preco: 18, desc: "Brilham de leve no escuro; crescem só lá embaixo." },
+  cebola: { nome: "Cebolas", tipo: "verdura", preco: 2, desc: "Fazem o cozinheiro chorar e o caldo agradecer." },
+  tomate: { nome: "Tomates", tipo: "verdura", preco: 3, desc: "Maduros, de preferência." },
+  cenoura: { nome: "Cenouras", tipo: "verdura", preco: 2, desc: "Crocantes, laranjas e baratas." },
+  alho: { nome: "Alho (cabeça)", tipo: "tempero", preco: 4, desc: "Afasta vampiro e comida sem graça.", qual: "bom" },
+  sal: { nome: "Sal grosso", tipo: "tempero", preco: 2, desc: "Pouco ajuda; muito atrapalha." },
+  ervas: { nome: "Ervas finas", tipo: "tempero", preco: 12, desc: "Um maço que perfuma a cozinha inteira. Nada fica ruim com isto.", qual: "bom", sempre: true },
+  mel: { nome: "Mel de abelha silvestre", tipo: "raro", preco: 15, desc: "Doce, dourado e perigosamente bom.", qual: "bom", sempre: true },
+  queijo: { nome: "Queijo curado", tipo: "laticinio", preco: 10, desc: "Forte, amarelo e firme.", qual: "bom" },
+  manteiga: { nome: "Manteiga", tipo: "laticinio", preco: 6, desc: "Melhora tudo que toca.", qual: "bom" },
+  leite: { nome: "Leite fresco", tipo: "laticinio", preco: 4, desc: "Fresco hoje. Amanhã, coalhada." },
+  pao: { nome: "Pão dormido", tipo: "grao", preco: 2, desc: "Duro, mas serve de base." },
+  caldo_osso: { nome: "Caldo de osso", tipo: "carne", preco: 7, desc: "Gordura, colágeno e saudade.", qual: "bom" },
+  ovo_dragao: { nome: "Ovo de dragonete", tipo: "raro", preco: 60, desc: "Quente por dentro. Uma gema que vale um jantar de rei.", qual: "bom", sempre: true },
+  carne_estragada: { nome: "Carne passada", tipo: "carne", preco: 2, desc: "O cheiro avisa. Mas tem gente que não escuta.", qual: "ruim" },
+  peixe_podre: { nome: "Peixe de três dias", tipo: "peixe", preco: 1, desc: "Aquele cheiro. Aquele cheiro.", qual: "ruim", sempre: true },
+  cogumelo_roxo: { nome: "Cogumelo roxo suspeito", tipo: "lixo", preco: 1, desc: "Ninguém sabe o que é. Quem soube não voltou.", qual: "ruim", sempre: true },
+  bota_velha: { nome: "Bota velha", tipo: "lixo", preco: 1, desc: "Couro curtido por mil caminhadas. Por que está na panela?", qual: "ruim", sempre: true },
+  lama: { nome: "Lama do poço", tipo: "lixo", preco: 1, desc: "Marrom, grudenta e cheia de vida.", qual: "ruim", sempre: true },
+  sabao: { nome: "Barra de sabão", tipo: "lixo", preco: 1, desc: "Limpa tudo, até o paladar.", qual: "ruim", sempre: true },
+  gosma: { nome: "Gosma de slime", tipo: "lixo", preco: 3, desc: "Verde e viva. Às vezes dá liga, às vezes dá cólica." },
+  graveto: { nome: "Gravetos", tipo: "lixo", preco: 1, desc: "Madeira. Sim, na panela.", qual: "ruim" },
 };
+
+/** Qualidade do ingrediente na panela (neutro se não diz). */
+export const qualidade = (id: string): { qual: Qual; sempre: boolean } => ({ qual: INGREDIENTES[id]?.qual ?? "neutro", sempre: !!INGREDIENTES[id]?.sempre });
+
+/** Em quais ingredientes dos de carne, ovos e leite o servidor diz "bom": estes não têm marca à parte. */
+const BONS_ANTIGOS = ["carne_seca", "linguica", "leite_coco", "temperos", "dende", "vinho"];
+for (const id of BONS_ANTIGOS) INGREDIENTES[id].qual = "bom";
+INGREDIENTES.temperos.sempre = true;
+Object.assign(INGREDIENTES, INGREDIENTES_EXTRA);
 
 export interface Receita {
   nome: string;
@@ -40,6 +76,9 @@ export interface Receita {
   extra?: string;
   ingredientes: Record<string, number>;
   desc: string;
+  tecnica?: Tecnica;       // ferver, fritar ou assar: sem o utensílio certo o total cai (PENA_TECNICA)
+  regional?: boolean;      // segredo de uma nação: nem o Cozinheiro sabe de graça; aprende-se comprando a receita lá
+  so?: string[];           // nações que vendem esta receita
 }
 
 export const RECEITAS: Record<string, Receita> = {
@@ -63,12 +102,50 @@ export const RECEITAS: Record<string, Receita> = {
     ingredientes: { cogumelo: 2, batata: 1, temperos: 1, vinho: 1 },
     desc: "Cogumelos que brilham, batata e vinho. Quem come enxerga no escuro.",
   },
+  omelete: {
+    nome: "Omelete", grande: false, turnos: 1, porcoes: 2, cura: "1d8+2",
+    ingredientes: { ovos: 2, temperos: 1 },
+    desc: "Ovo batido na frigideira com tempero. Simples e rápido.",
+  },
+  sopa: {
+    nome: "Sopa de legumes", grande: false, turnos: 1, porcoes: 3, cura: "1d6+3",
+    ingredientes: { batata: 1, cenoura: 1, cebola: 1, temperos: 1 },
+    desc: "Legumes picados e fervidos. Esquenta por dentro.",
+  },
+  farofa: {
+    nome: "Farofa de linguiça", grande: false, turnos: 1, porcoes: 2, cura: "1d8+3",
+    ingredientes: { farinha: 1, ovos: 1, linguica: 1 },
+    desc: "Farinha torrada na gordura, com ovo e linguiça.",
+  },
+  peixe_assado: {
+    nome: "Peixe assado", grande: false, turnos: 1, porcoes: 2, cura: "1d10+2",
+    ingredientes: { peixe: 1, laranja: 1, temperos: 1 },
+    desc: "Peixe na brasa com laranja por cima.",
+  },
+  assado_fera: {
+    nome: "Assado de fera", grande: false, turnos: 2, porcoes: 2, cura: "2d6+2",
+    ingredientes: { carne_fera: 1, batata: 1, vinho: 1, ervas: 1 },
+    desc: "Carne de caça assada devagar com batata, vinho e ervas.",
+  },
+  pao_queijo: {
+    nome: "Pão de queijo", grande: false, turnos: 1, porcoes: 3, cura: "1d6+3",
+    ingredientes: { farinha: 1, queijo: 1, ovos: 1 },
+    desc: "Bolinhas quentes que somem da mesa em segundos.",
+  },
   marmita: {
     nome: "Marmita", grande: false, turnos: 1, porcoes: 3, cura: "1d12+4",
     ingredientes: { arroz: 1, feijao: 1, ovos: 1 },
     desc: "Comida de Verdade: arroz, feijão e ovo. Uma panela rende 3.",
   },
 };
+
+// técnica de cada receita comum (as regionais já trazem a sua) e as receitas regionais
+const TECNICAS: Record<string, Tecnica> = {
+  feijoada: "ferver", moqueca: "ferver", churrasco: "assar", ensopado: "ferver", omelete: "fritar", sopa: "ferver", farofa: "fritar",
+  peixe_assado: "assar", assado_fera: "assar", pao_queijo: "assar", marmita: "ferver",
+};
+for (const [id, tec] of Object.entries(TECNICAS)) RECEITAS[id].tecnica = tec;
+Object.assign(RECEITAS, RECEITAS_REGIONAIS);
 
 export interface Mercado { mult: number; barato?: Tipo[]; caro?: Tipo[]; falta?: Tipo[]; nota: string }
 
@@ -111,6 +188,7 @@ export const mercadoDe = (nacao: string): Mercado => MERCADOS[nacao] ?? PADRAO;
 export function precoEm(nacao: string, ing: string): number | null {
   const i = INGREDIENTES[ing];
   if (!i) return null;
+  if (nacao && i.so && !i.so.includes(nacao)) return null; // exclusivo de outra nação
   const m = mercadoDe(nacao);
   if (m.falta?.includes(i.tipo)) return null;
   const f = m.barato?.includes(i.tipo) ? 0.5 : m.caro?.includes(i.tipo) ? 2 : 1;
@@ -218,3 +296,285 @@ export const RESTAURANTES: Record<string, Restaurante> = {
     { nome: "Carne de fera sagrada", preco: 10, cura: "2d6+1", desc: "Caçada com permissão dos deuses." },
     { nome: "Chá de raiz", preco: 2, cura: "1d4", desc: "Terra e fumaça." }] },
 };
+
+
+// ─── Panela: o que acontece quando alguém cozinha ───────────────────────────
+// Quem tem a receita cozinha direto. Quem não tem joga ingredientes na panela e torce: mistura certa sai com sorte,
+// o resto vira improviso. O d20 decide a faixa: 1–5 ruim (sem cura), 6–10 cura pouco (metade), 11+ cura normal.
+// O Cozinheiro soma SAB + treino, nunca sai "ruim" (mínimo "pouco"), conhece todas as receitas comuns e é o único a fazer comida grande.
+// Um ingrediente "sempre ruim" estraga a panela até para ele; um "sempre bom" nunca deixa a panela sair ruim.
+// Utensílios dão capacidade, técnicas (ferver, fritar, assar), bônus e tempo; sabores variados dão equilíbrio.
+// Em combate o prato leva rodadas para ficar pronto (cada receita tem o seu tempo; mistura sem receita leva TEMPO_GENERICO).
+
+export type Faixa = "ruim" | "pouco" | "normal";
+export const FAIXA_NOME: Record<Faixa, string> = { ruim: "ruim", pouco: "cura pouco", normal: "cura normal" };
+
+export const faixaDe = (total: number): Faixa => (total <= 5 ? "ruim" : total <= 10 ? "pouco" : "normal");
+
+/** Metade de um efeito: número cai pela metade; "1d12+4" vira "1d6+2". */
+export function metade(expr: string): string {
+  const e = expr.replace(/\s+/g, "");
+  const n = /^\d+$/.exec(e);
+  if (n) return String(Math.max(1, Math.floor(Number(e) / 2)));
+  const m = /^(\d+)d(\d+)(?:\+(\d+))?$/.exec(e);
+  if (!m) return e;
+  const bonus = Math.floor(Number(m[3] ?? 0) / 2);
+  return `${m[1]}d${Math.max(2, Math.floor(Number(m[2]) / 2))}${bonus ? `+${bonus}` : ""}`;
+}
+
+/** Rodadas de uma mistura sem receita, em combate. */
+export const TEMPO_GENERICO = 2;
+/** Maior panela possível (caldeirão de bruxa). */
+export const MAX_ITENS = 18;
+/** Mínimo para o total de uma mistura sem receita virar uma receita de verdade. */
+export const SORTE_MIN = 14;
+/** Penalidade no total quando falta o utensílio da técnica da receita (cozinhar "no improviso do fogo"). */
+export const PENA_TECNICA = 3;
+
+export interface Panela {
+  itens: Record<string, number>;   // ingrediente → quantidade posta na panela
+  receita?: string;                // receita escolhida (só quem conhece)
+  cozinheiro: boolean;
+  bonus: number;                   // SAB + treino do Cozinheiro (0 para os outros)
+  sabe: string[];                  // receitas que o personagem aprendeu
+  utensilios?: string[];           // ids em UTENSILIOS que a ficha tem
+  d20: number;
+}
+
+export interface PratoFeito {
+  nome: string;
+  receita?: string;                // receita feita (também por sorte)
+  como: "receita" | "sorte" | "improviso";
+  faixa: Faixa;
+  total: number;
+  porcoes: number;
+  efeito: string;                  // fórmula de cura de cada porção
+  extra?: string;
+  aprendeu?: string;               // receita descoberta por sorte
+  notas: string[];
+}
+
+const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+const tem = (itens: Record<string, number>, req: Record<string, number>) => Object.entries(req).every(([id, n]) => (itens[id] ?? 0) >= n);
+
+/** O que a cozinha da ficha oferece: capacidade, técnicas, bônus de utensílio e redução de tempo. */
+export function cozinhaDe(utensilios: string[] = []) {
+  const meus = utensilios.map((u) => UTENSILIOS[u]).filter(Boolean);
+  const tecnicas = new Set<Tecnica>(meus.flatMap((u) => u.tecnicas));
+  return {
+    cap: Math.max(BASE_CAP, ...meus.map((u) => u.cap)),
+    tecnicas: [...tecnicas],
+    bonus: Math.min(3, meus.reduce((a, u) => a + u.bonus, 0)),
+    tempo: Math.max(-2, meus.reduce((a, u) => a + u.tempo, 0)),
+  };
+}
+
+/** Sabores distintos da panela (sem contar ingredientes ruins) e o bônus de equilíbrio: 3 sabores +1, 4 +2, 5 ou mais +3. */
+export function perfilSabor(itens: Record<string, number>): { sabores: Sabor[]; equilibrio: number } {
+  const set = new Set<Sabor>();
+  for (const [id, n] of Object.entries(itens)) if (n > 0 && qualidade(id).qual !== "ruim") for (const s of SABORES[id] ?? []) set.add(s);
+  return { sabores: [...set], equilibrio: Math.max(0, Math.min(3, set.size - 2)) };
+}
+
+/** Rodadas para ficar pronto em combate: a da receita (ou TEMPO_GENERICO), −1 para o Cozinheiro e pelos utensílios; no mínimo 1. */
+export function tempoDe(receita: string | undefined, cozinheiro: boolean, utensilios: string[] = []): number {
+  const base = receita && RECEITAS[receita] ? RECEITAS[receita].turnos : TEMPO_GENERICO;
+  return Math.max(1, base - (cozinheiro ? 1 : 0) + cozinhaDe(utensilios).tempo);
+}
+
+/** Receitas que o personagem pode fazer: o Cozinheiro sabe as comuns; as regionais só se aprendeu. */
+export const receitasConhecidas = (cozinheiro: boolean, aprendidas: string[]): string[] =>
+  [...new Set([...(cozinheiro ? Object.keys(RECEITAS).filter((id) => !RECEITAS[id].regional) : []), ...aprendidas])];
+
+/** Receita que a mistura acerta: tem tudo que ela pede e no máximo 1 ingrediente a mais (e não ruim). */
+export function receitaDaMistura(itens: Record<string, number>, grandeOk: boolean): string | null {
+  const total = sum(itens);
+  let best: string | null = null;
+  for (const [id, r] of Object.entries(RECEITAS)) {
+    if (r.grande && !grandeOk) continue;
+    if (!tem(itens, r.ingredientes)) continue;
+    const extras = Object.entries(itens).filter(([ing, n]) => n > (r.ingredientes[ing] ?? 0));
+    if (total - sum(r.ingredientes) > 1 || extras.some(([ing]) => qualidade(ing).qual === "ruim")) continue;
+    if (!best || sum(r.ingredientes) > sum(RECEITAS[best].ingredientes)) best = id;
+  }
+  return best;
+}
+
+/** Ingredientes da panela que a receita não pede (viram ajuste de qualidade). */
+function sobrasDe(lista: string[], pede: Record<string, number>): string[] {
+  const dela = { ...pede };
+  return lista.filter((id) => !(dela[id] > 0 && dela[id]--));
+}
+
+/** Cozinha: devolve o prato ou lança Error com o motivo (a panela não gasta nada se der erro). */
+export function cozinhar(p: Panela): PratoFeito {
+  const itens = Object.fromEntries(Object.entries(p.itens).filter(([, n]) => n > 0));
+  const n = sum(itens);
+  const cozinha = cozinhaDe(p.utensilios);
+  if (n < 1) throw new Error("Ponha pelo menos um ingrediente na panela.");
+  if (n > cozinha.cap) throw new Error(`Sua panela comporta no máximo ${cozinha.cap} ingredientes${cozinha.cap <= BASE_CAP ? " (sem utensílios é só uma lata na fogueira)" : ""}.`);
+  for (const id of Object.keys(itens)) if (!INGREDIENTES[id]) throw new Error(`Ingrediente desconhecido: ${id}.`);
+  const lista = Object.entries(itens).flatMap(([id, c]) => Array<string>(c).fill(id));
+  const ruins = lista.filter((id) => qualidade(id).qual === "ruim");
+  const bons = lista.filter((id) => qualidade(id).qual === "bom");
+  const sempreRuim = ruins.some((id) => qualidade(id).sempre);
+  const sempreBom = bons.some((id) => qualidade(id).sempre);
+  const { equilibrio, sabores } = perfilSabor(itens);
+  const notas: string[] = [];
+  if (p.d20 === 20) notas.push("Natural 20: prato perfeito, sobra uma porção!");
+  if (p.d20 === 1) notas.push("Natural 1: a panela derramou e queimou o fundo.");
+  if (equilibrio > 0) notas.push(`Equilíbrio de sabores (${sabores.join(", ")}): +${equilibrio}.`);
+  if (cozinha.bonus > 0) notas.push(`Utensílios: +${cozinha.bonus}.`);
+
+  /** d20 + bônus (cozinheiro, utensílios, equilíbrio, ingredientes fora da receita, técnica) → faixa final. */
+  const faixaFinal = (extras: string[], tecnica?: Tecnica): { total: number; faixa: Faixa } => {
+    const ajuste = extras.reduce((a, id) => a + (qualidade(id).sempre ? 0 : qualidade(id).qual === "bom" ? 2 : qualidade(id).qual === "ruim" ? -2 : 0), 0);
+    const semTecnica = tecnica && !cozinha.tecnicas.includes(tecnica);
+    if (semTecnica) notas.push(`Sem utensílio para ${TECNICA_NOME[tecnica]}: −${PENA_TECNICA}.`);
+    const total = p.d20 + p.bonus + cozinha.bonus + equilibrio + ajuste - (semTecnica ? PENA_TECNICA : 0);
+    let faixa = faixaDe(total);
+    if (sempreRuim) {
+      faixa = "ruim";
+      notas.push("Um ingrediente estragou a panela de qualquer jeito.");
+    } else if (faixa === "ruim" && (p.cozinheiro || sempreBom)) {
+      faixa = "pouco";
+      notas.push(p.cozinheiro ? "O Cozinheiro nunca erra tanto: sai pelo menos comível." : "Um ingrediente salvou a panela.");
+    }
+    return { total, faixa };
+  };
+  const feito = (nome: string, receita: string | undefined, como: PratoFeito["como"], faixa: Faixa, total: number, porcoes: number, cura: string, extra?: string) =>
+    prato(nome, receita, como, faixa, total, porcoes + (p.d20 === 20 && faixa !== "ruim" ? 1 : 0), cura, extra, notas);
+
+  // 1) receita escolhida
+  if (p.receita) {
+    const r = RECEITAS[p.receita];
+    if (!r) throw new Error("Receita desconhecida.");
+    if (r.grande && !p.cozinheiro) throw new Error(`${r.nome} é comida grande: só o Cozinheiro faz.`);
+    if (!receitasConhecidas(p.cozinheiro, p.sabe).includes(p.receita)) throw new Error(`Você não conhece a receita de ${r.nome}.`);
+    if (!tem(itens, r.ingredientes)) {
+      const falta = Object.entries(r.ingredientes).filter(([id, c]) => (itens[id] ?? 0) < c).map(([id, c]) => `${c}× ${INGREDIENTES[id].nome}`);
+      throw new Error(`Falta na panela: ${falta.join(", ")}.`);
+    }
+    const { total, faixa } = faixaFinal(sobrasDe(lista, r.ingredientes), r.tecnica);
+    return feito(r.nome, p.receita, "receita", faixa, total, r.porcoes, r.cura, r.extra);
+  }
+
+  // 2) mistura sem receita: pode acertar uma receita por sorte
+  const certa = receitaDaMistura(itens, p.cozinheiro);
+  if (certa) {
+    const r = RECEITAS[certa];
+    const { total, faixa } = faixaFinal(sobrasDe(lista, r.ingredientes), r.tecnica);
+    if (total >= SORTE_MIN && faixa !== "ruim") {
+      const aprendeu = receitasConhecidas(p.cozinheiro, p.sabe).includes(certa) ? undefined : certa;
+      if (aprendeu) notas.push(`Foi sorte, mas agora você sabe a receita de ${r.nome}.`);
+      return { ...feito(r.nome, certa, "sorte", faixa, total, r.porcoes, r.cura, r.extra), ...(aprendeu ? { aprendeu } : {}) };
+    }
+    notas.push(`Era quase ${r.nome}, mas faltou acerto: virou improviso.`);
+  }
+
+  // 3) improviso: quanto mais coisa boa, melhor; porções e cura crescem com o que foi posto
+  const { total, faixa } = faixaFinal(lista);
+  const porcoes = Math.max(1, Math.floor(n / 3));
+  const nome = faixa === "ruim" ? "Gororoba" : faixa === "pouco" ? "Ensopado improvisado" : "Ensopado caprichado";
+  const cheio = `1d6+${Math.min(6, bons.length + Math.floor(equilibrio / 2))}`;
+  return feito(nome, undefined, "improviso", faixa, total, porcoes, cheio);
+}
+
+function prato(nome: string, receita: string | undefined, como: PratoFeito["como"], faixa: Faixa, total: number, porcoes: number, cura: string, extra: string | undefined, notas: string[]): PratoFeito {
+  const efeito = faixa === "ruim" ? "0" : faixa === "pouco" ? metade(cura) : cura;
+  return { nome, ...(receita ? { receita } : {}), como, faixa, total, porcoes, efeito, ...(extra && faixa === "normal" ? { extra } : {}), notas: [...new Set(notas)] };
+}
+
+// ─── Despensa e pratos na ficha (listas "ingredientes", "receitas" e "consumiveis") ──
+
+type Linha = Record<string, unknown>;
+const chave = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, " ").trim().toLowerCase();
+
+/** Id do ingrediente pelo nome escrito na linha ("Feijão preto (saco)", "feijao"…); "" se não for de nenhum. */
+export const ingredienteId = (nome: unknown): string =>
+  Object.keys(INGREDIENTES).find((id) => id === chave(nome) || chave(INGREDIENTES[id].nome) === chave(nome)) ?? "";
+
+/** Id da receita pelo nome escrito na linha; "" se não for de nenhuma. */
+export const receitaId = (nome: unknown): string =>
+  Object.keys(RECEITAS).find((id) => id === chave(nome) || chave(RECEITAS[id].nome) === chave(nome)) ?? "";
+
+/** Quanto de cada ingrediente a ficha tem (soma as linhas do mesmo ingrediente). */
+export function despensaDe(rows: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of Array.isArray(rows) ? (rows as Linha[]) : []) {
+    const id = ingredienteId(r?.name);
+    if (id) out[id] = (out[id] ?? 0) + Math.max(0, Math.trunc(Number(r.qtd) || 0));
+  }
+  return out;
+}
+
+/** Tira da despensa o que foi à panela; lança Error se faltar algo (nada muda nesse caso). */
+export function gastarDespensa(rows: unknown, itens: Record<string, number>): Linha[] {
+  const have = despensaDe(rows);
+  for (const [id, n] of Object.entries(itens)) {
+    if (n > (have[id] ?? 0)) throw new Error(`Você só tem ${have[id] ?? 0}× ${INGREDIENTES[id]?.nome ?? id}.`);
+  }
+  const falta = { ...itens };
+  const next: Linha[] = [];
+  for (const r of Array.isArray(rows) ? (rows as Linha[]) : []) {
+    const id = ingredienteId(r?.name);
+    let q = Math.max(0, Math.trunc(Number(r?.qtd) || 0));
+    if (id && falta[id] > 0) {
+      const take = Math.min(q, falta[id]);
+      q -= take;
+      falta[id] -= take;
+      if (q === 0) continue; // acabou: a linha sai
+    }
+    next.push(id ? { ...r, qtd: q } : r);
+  }
+  return next;
+}
+
+/** Soma o ingrediente à despensa (cria a linha se não houver). */
+export function guardarIngrediente(rows: unknown, id: string, n = 1): Linha[] {
+  const list = Array.isArray(rows) ? (rows as Linha[]).map((r) => ({ ...r })) : [];
+  const at = list.findIndex((r) => ingredienteId(r.name) === id);
+  if (at >= 0) list[at].qtd = (Number(list[at].qtd) || 0) + n;
+  else list.push({ name: INGREDIENTES[id].nome, qtd: n });
+  return list;
+}
+
+/** Porções do prato como linha de consumível (junta com a que já existe igual). */
+export function guardarPrato(rows: unknown, p: PratoFeito): Linha[] {
+  const list = Array.isArray(rows) ? (rows as Linha[]).map((r) => ({ ...r })) : [];
+  const name = p.faixa === "ruim" ? `${p.nome} (ruim)` : `${p.nome} (porção)`;
+  const at = list.findIndex((r) => r.name === name && r.efeito === p.efeito);
+  if (at >= 0) list[at].qtd = (Number(list[at].qtd) || 0) + p.porcoes;
+  else list.push({ name, qtd: p.porcoes, efeito: p.efeito, recurso: "PV", uso: "Turno inteiro" });
+  return list;
+}
+
+/** Receitas que a ficha aprendeu (lista "receitas", por nome). */
+export const receitasSabidas = (rows: unknown): string[] =>
+  (Array.isArray(rows) ? (rows as Linha[]) : []).map((r) => receitaId(r?.name)).filter(Boolean);
+
+// ─── Utensílios na ficha (lista "utensilios") ────────────────────────────────
+
+/** Id do utensílio pelo nome da linha; "" se não for de nenhum. */
+export const utensilioId = (nome: unknown): string =>
+  Object.keys(UTENSILIOS).find((id) => id === chave(nome) || chave(UTENSILIOS[id].nome) === chave(nome)) ?? "";
+
+/** Utensílios que a ficha tem (sem repetir). */
+export const utensiliosDe = (rows: unknown): string[] =>
+  [...new Set((Array.isArray(rows) ? (rows as Linha[]) : []).filter((r) => (Number(r?.qtd ?? 1) || 0) > 0).map((r) => utensilioId(r?.name)).filter(Boolean))];
+
+/** Anota um utensílio na lista (soma se já tem). */
+export function guardarUtensilio(rows: unknown, id: string): Linha[] {
+  const list = Array.isArray(rows) ? (rows as Linha[]).map((r) => ({ ...r })) : [];
+  const at = list.findIndex((r) => utensilioId(r.name) === id);
+  if (at >= 0) list[at].qtd = (Number(list[at].qtd ?? 1) || 0) + 1;
+  else list.push({ name: UTENSILIOS[id].nome, qtd: 1 });
+  return list;
+}
+
+/** Receita aprendida: anota na lista "receitas" (erro se já sabe). */
+export function guardarReceita(rows: unknown, id: string): Linha[] {
+  const list = Array.isArray(rows) ? (rows as Linha[]).map((r) => ({ ...r })) : [];
+  if (list.some((r) => receitaId(r.name) === id)) throw new Error(`Você já conhece a receita de ${RECEITAS[id].nome}.`);
+  return [...list, { name: RECEITAS[id].nome }];
+}

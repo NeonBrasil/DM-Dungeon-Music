@@ -12,7 +12,7 @@ export function Mercado({ nacao }: { nacao: string }) {
         {m.nota} {[tag(m.barato, "Pela metade"), tag(m.caro, "O dobro"), tag(m.falta, "Em falta")].filter(Boolean).join(" · ")}
       </p>
       <div className="nf-span nf-precos">
-        {Object.entries(INGREDIENTES).map(([id, i]) => {
+        {Object.entries(INGREDIENTES).filter(([, i]) => !i.so || i.so.includes(nacao)).map(([id, i]) => {
           const p = precoEm(nacao, id);
           return <span key={id} className={`nf-chip ${p === null ? "off" : ""}`} title={i.desc}>{i.nome} <b>{p === null ? "em falta" : `${p} PO`}</b></span>;
         })}
@@ -20,7 +20,7 @@ export function Mercado({ nacao }: { nacao: string }) {
       <div className="nf-span">
         <div className="nf-sub">Receitas do Cozinheiro (custo aqui)</div>
         <div className="nf-chips">
-          {Object.entries(RECEITAS).map(([id, rc]) => {
+          {Object.entries(RECEITAS).filter(([, rc]) => !rc.regional || rc.so?.includes(nacao)).map(([id, rc]) => {
             const c = custoReceita(nacao, id);
             return <span key={id} className={`nf-chip ${c === null ? "off" : ""}`} title={`${rc.desc} ${rc.porcoes} porções, ${rc.cura} PV cada${rc.extra ? ` ${rc.extra}` : ""}.`}>
               {rc.nome} <b>{c === null ? "sem ingredientes" : `${c} PO`}</b>

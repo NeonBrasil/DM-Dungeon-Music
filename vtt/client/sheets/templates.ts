@@ -279,10 +279,12 @@ export const NIGHTFALL: SheetTemplate = {
       columns: 4,
       fields: [
         F("text", "jogador", "Jogador"), F("text", "raca", "Raça"), F("text", "classe", "Classe"), F("number", "nivel", "Nível", { default: 1 }),
-        F("text", "origem", "Origem"), F("text", "nacao", "Nação"), F("text", "faccao", "Facção"),
+        F("subclasse", "subclasse", "Subclasse"), F("text", "origem", "Origem"), F("text", "nacao", "Nação"), F("text", "faccao", "Facção"),
         F("number", "xp", "XP", { default: 0 }), F("text", "alinhamento", "Alinhamento", { default: "Neutro" }), F("text", "antecedente", "Antecedente"),
         F("computed", "bt", "Bônus de treino", { formula: "2 + floor((@{nivel} - 1) / 4)" }),
         F("text", "idade", "Idade"), F("text", "peso", "Peso"),
+        F("progresso", "progresso", "Progresso de nível", { span: 99 }),
+        F("aviso", "avisos", "Avisos", { span: 99 }),
       ],
     },
     { title: "Atributos", columns: 7, fields: NF_ATTR.map(([k, abbr]) => F("attribute", k, abbr, { default: 8, formula: `floor((@{${k}} - 10) / 2)`, roll: `1d20 + @{${k}_mod}` })) },
@@ -301,6 +303,7 @@ export const NIGHTFALL: SheetTemplate = {
         F("number", "ca_bonus", "Bônus de armadura", { default: 0 }),
         F("text", "deslocamento", "Deslocamento", { default: "9 m" }),
         F("text", "morte", "Testes contra a morte", { default: "✓ 0 / ✗ 0" }),
+        F("rest", "descanso", "Descanso", { span: 99 }),
       ],
     },
     {
@@ -316,7 +319,8 @@ export const NIGHTFALL: SheetTemplate = {
         F("list", "habilidades", "Habilidades", {
           span: 99,
           columns: [
-            F("text", "name", "Habilidade"), F("text", "custo", "Custo"), F("textarea", "efeito", "Efeito"), F("text", "teste", "Teste"), F("text", "dano", "Dano / cura"),
+            F("text", "name", "Habilidade"), F("text", "custo", "Custo"), F("number", "usos", "Usos", { showIf: "usos_max" }), F("number", "usos_max", "Máx", { default: 0 }),
+            F("text", "rec", "Recarga", { showIf: "usos_max" }), F("textarea", "efeito", "Efeito"), F("text", "teste", "Teste"), F("text", "dano", "Dano / cura"),
             F("roll", "r_teste", "Teste", { roll: "@{.teste}" }), F("roll", "r_dano", "Dano", { roll: "@{.dano}" }),
           ],
         }),
@@ -350,7 +354,34 @@ export const NIGHTFALL: SheetTemplate = {
         notes("tracos_origem", "Origem e era (vantagens + e fraquezas −)"), notes("fraquezas", "Outras fraquezas"),
       ],
     },
+    {
+      title: "Culinária",
+      fields: [
+        // ingredientes e receitas são listas da ficha; a panela (servidor) rola o d20, gasta a despensa e põe as porções em Consumíveis
+        F("list", "ingredientes", "Despensa (ingredientes)", { span: 99, columns: [F("text", "name", "Ingrediente"), F("number", "qtd", "Qtd", { default: 1 })] }),
+        F("list", "utensilios", "Utensílios (panela, frigideira, forno…)", { span: 99, columns: [F("text", "name", "Utensílio"), F("number", "qtd", "Qtd", { default: 1 })] }),
+        F("list", "receitas", "Receitas que você aprendeu (o Cozinheiro já conhece as comuns)", { span: 99, columns: [F("text", "name", "Receita")] }),
+        F("cook", "panela", "Abrir a panela e cozinhar", { span: 99 }),
+      ],
+    },
+    {
+      title: "Oficina do ferreiro",
+      fields: [
+        F("list", "pecas", "Peças", { span: 99, columns: [F("text", "name", "Peça"), F("number", "qtd", "Qtd", { default: 1 })] }),
+        F("list", "planos", "Planos de criação (a Pipe Gun todo mundo sabe fazer)", { span: 99, columns: [F("text", "name", "Plano")] }),
+        F("forge", "forja", "Abrir a oficina e forjar", { span: 99 }),
+      ],
+    },
     CONSUMIVEIS,
+    {
+      title: "Posses (casas e veículos)",
+      fields: [
+        F("list", "posses", "Posses", {
+          span: 99,
+          columns: [F("text", "name", "Posse"), F("text", "tipo", "Tipo", { hint: "casa, veículo, navio" }), F("text", "local", "Onde fica"), F("number", "valor", "Valor (PO)")],
+        }),
+      ],
+    },
     { title: "Bagagem", fields: [F("number", "po", "Dinheiro (PO)", { default: 0 }), notes("inventario", "Inventário"), notes("magias", "Magias e anotações de poder")] },
     { title: "Persona e história", fields: [notes("ideais", "Ideais"), notes("tracos", "Traços de personalidade"), notes("historia", "História"), notes("notes", "Anotações")] },
   ],

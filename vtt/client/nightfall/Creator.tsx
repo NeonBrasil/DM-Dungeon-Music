@@ -11,9 +11,10 @@ import { Mercado } from "./Mercado.tsx";
 import { toast } from "../ui/Toast.tsx";
 import {
   ALIGNMENTS, ATTRS, ATTR_ABBR, ATTR_NAME, BACKGROUNDS, CLASSES, DEATH_RULE, DESTINY_USES, ERAS, GROUPS, LORE, ORIGINS, RACES, SCARS,
-  classBan, effectLabels, mod, parseTrait, type Attr, type RaceGroup,
+  classBan, effectLabels, mod, parseTrait, traitLine, type Ability, type Attr, type RaceGroup,
 } from "./rules.ts";
-import { classAbilities, derived, fromData, newState, originLabel, pickRace, toData, type NfState } from "./state.ts";
+import { SUBCLASS_LEVEL, subclassesOf } from "./subclasses.ts";
+import { activeSubclass, classAbilities, derived, fromData, newState, originLabel, pickRace, toData, type NfState } from "./state.ts";
 import { NATIONS, TERRAS, nationLabel, type Terra } from "./world.ts";
 
 const STEPS = ["Raça", "Origem", "Classe", "Atributos", "Destino", "Persona", "História"];
@@ -59,20 +60,27 @@ export function NightfallCreator({ id, initial, onClose }: { id?: string; initia
     onClose();
   };
 
+  // casas, veículos e navios da ficha aparecem como ícones na nação onde ficam
+  const marks: Record<string, string> = {};
+  for (const p of ((ch?.data.posses as Record<string, unknown>[] | undefined) ?? [])) {
+    const n = String(p.nacao ?? "");
+    if (n) marks[n] = (marks[n] ?? "") + (p.tipo === "casa" ? "🏠" : p.tipo === "navio" ? "⛵" : "🚗");
+  }
   const warnings: string[] = [];
   if (!s.raca) warnings.push("Escolha uma raça.");
   if (!s.origem) warnings.push("Escolha a origem: nativo de Nightfall ou chegado de outro tempo.");
   if (s.origem === "chegado" && !s.era) warnings.push("Escolha de que tempo o personagem caiu.");
   if ((s.origem === "superior" || s.origem === "inferior") && !s.nacao) warnings.push("Escolha a nação onde o personagem nasceu.");
   if (!s.classe) warnings.push("Escolha uma classe.");
+  if (s.classe && s.nivel >= SUBCLASS_LEVEL && Object.keys(subclassesOf(s.classe)).length && !activeSubclass(s)) warnings.push("Escolha a subclasse (passo Classe).");
   if (classBan(s.raca, s.classe)) warnings.push(`${CLASSES[s.classe].nome}: ${classBan(s.raca, s.classe)}.`);
   if (d.livres > 0) warnings.push(`Sobram ${d.livres} ponto(s) de atributo.`);
   if (d.livres < 0) warnings.push(`${-d.livres} ponto(s) de atributo além do permitido.`);
 
   const body = [
     <Origin key="o" s={s} up={up} setS={(n) => { setS(n); setDirty(true); }} editing={!!ch} />,
-    <OriginStep key="t" s={s} up={up} />,
-    <ClassStep key="c" s={s} up={up} />,
+    <OriginStep key="t" s={s} up={up} marks={marks} />,
+    <ClassStep key="c" s={s} up={up} original={String(ch?.data.nf_subclasse ?? "")} />,
     <Attributes key="a" s={s} d={d} up={up} />,
     <Destiny key="d" s={s} d={d} up={up} />,
     <Persona key="p" s={s} up={up} />,
@@ -220,7 +228,7 @@ function TraitList({ items, bad }: { items: string[]; bad?: boolean }) {
 
 // ─── Passo 2: origem (nativo ou chegado), era, nação e facção ───────────────
 
-function NationPicker({ s, up }: { s: NfState; up: Up }) {
+function NationPicker({ s, up, marks }: { s: NfState; up: Up; marks: Record<string, string> }) {
   const native = s.origem === "superior" || s.origem === "inferior";
   const [tab, setTab] = useState<Terra>(native ? (s.origem as Terra) : NATIONS[s.nacao]?.terra ?? "superior");
   const terra: Terra = native ? (s.origem as Terra) : tab;
@@ -244,8 +252,9 @@ function NationPicker({ s, up }: { s: NfState; up: Up }) {
       <div className="nf-map">
         <img src={TERRAS[terra].mapa} alt={TERRAS[terra].nome} draggable={false} />
         {list.map(([id, x]) => (
-          <button key={id} className={`nf-pin ${s.nacao === id ? "on" : ""} ${x.rotulo ? "named" : ""}`} style={{ left: `${x.pos[0]}%`, top: `${x.pos[1]}%` }} title={x.nome} onClick={() => pick(id)}>
+          <button key={id} className={`nf-pin ${s.nacao === id ? "on" : ""} ${x.rotulo ? "named" : ""}`} style={{ left: `${x.pos[0]}%`, top: `${x.pos[1]}%` }} title={marks[id] ? `${x.nome} — você tem aqui: ${marks[id]}` : x.nome} onClick={() => pick(id)}>
             {x.rotulo && x.nome}
+            {marks[id] && <span className="nf-pin-mark">{marks[id]}</span>}
           </button>
         ))}
       </div>
@@ -290,7 +299,7 @@ function NationPicker({ s, up }: { s: NfState; up: Up }) {
   );
 }
 
-function OriginStep({ s, up }: { s: NfState; up: Up }) {
+function OriginStep({ s, up, marks }: { s: NfState; up: Up; marks: Record<string, string> }) {
   const o = ORIGINS[s.origem];
   const e = s.origem === "chegado" ? ERAS[s.era] : undefined;
   const missing = e ? e.equipamento.filter((x) => !s.inventario.split("\n").some((l) => l.trim() === x)) : [];
@@ -353,17 +362,17 @@ function OriginStep({ s, up }: { s: NfState; up: Up }) {
           )}
         </>
       )}
-      {s.origem && <NationPicker key={s.origem} s={s} up={up} />}
+      {s.origem && <NationPicker key={s.origem} s={s} up={up} marks={marks} />}
     </>
   );
 }
 
 // ─── Passo 3: classe e habilidades ──────────────────────────────────────────
 
-function AbilityList({ classe, nivel }: { classe: string; nivel: number }) {
+function AbilityList({ list, nivel }: { list: Ability[]; nivel: number }) {
   return (
     <div>
-      {CLASSES[classe].habilidades.map((h) => {
+      {list.map((h) => {
         const dano = typeof h.dano === "function" ? h.dano(nivel) : h.dano;
         return (
           <div key={h.nome} className={`nf-abil ${h.nivel > nivel ? "locked" : ""}`}>
@@ -373,7 +382,7 @@ function AbilityList({ classe, nivel }: { classe: string; nivel: number }) {
               {h.teste && <span className="nf-dice" title="Teste">{pretty(h.teste)}</span>}
               {dano && <span className="nf-dice" title="Dano / cura">{pretty(dano)}</span>}
             </div>
-            <p>{h.efeito}</p>
+            <p>{traitLine(h.efeito)}</p>
           </div>
         );
       })}
@@ -381,7 +390,7 @@ function AbilityList({ classe, nivel }: { classe: string; nivel: number }) {
   );
 }
 
-function ClassStep({ s, up }: { s: NfState; up: Up }) {
+function ClassStep({ s, up, original }: { s: NfState; up: Up; original: string }) {
   const race = RACES[s.raca];
   const c = CLASSES[s.classe];
   return (
@@ -393,7 +402,7 @@ function ClassStep({ s, up }: { s: NfState; up: Up }) {
           // sem raça escolhida, classe exclusiva (Cavalo) também fica travada
           const banned = race ? classBan(s.raca, cid) : cl.racas ? `Só para ${cl.racas.map((id) => RACES[id]?.nome ?? id).join(", ")}` : "";
           return (
-            <button key={cid} className={`nf-card ${s.classe === cid ? "on" : ""}`} disabled={!!banned} onClick={() => up({ classe: cid })} title={banned || undefined}>
+            <button key={cid} className={`nf-card ${s.classe === cid ? "on" : ""}`} disabled={!!banned} onClick={() => up(s.classe === cid ? {} : { classe: cid, subclasse: "" })} title={banned || undefined}>
               <span className="nf-tag">{cl.mana ? `Mana · ${ATTR_ABBR[cl.chave]}` : `Sem mana · ${ATTR_ABBR[cl.chave]}`}</span>
               <b>{cl.nome}</b>
               <small>{banned || cl.lema}</small>
@@ -410,7 +419,45 @@ function ClassStep({ s, up }: { s: NfState; up: Up }) {
             <span className="nf-chip">{c.mana ? "Usa mana" : "Não usa mana"}</span>
             <span className="nf-chip">Resistências treinadas: {c.resist.map((a) => ATTR_ABBR[a]).join(" e ")}</span>
           </div>
-          <div className="nf-span"><AbilityList classe={s.classe} nivel={s.nivel} /></div>
+          <div className="nf-span"><AbilityList list={c.habilidades} nivel={s.nivel} /></div>
+        </div>
+      )}
+      {c && <SubclassPicker s={s} up={up} original={original} />}
+    </>
+  );
+}
+
+/** Subclasse: a partir do nível 3 (multiclasse não existe no Nightfall). */
+function SubclassPicker({ s, up, original }: { s: NfState; up: Up; original: string }) {
+  const list = Object.entries(subclassesOf(s.classe));
+  if (!list.length) return null;
+  const cur = subclassesOf(s.classe)[s.subclasse];
+  if (s.nivel < SUBCLASS_LEVEL) {
+    return <p className="nf-warn" style={{ marginTop: 14 }}>A subclasse é escolhida a partir do nível {SUBCLASS_LEVEL} (hoje: nível {s.nivel}). Suba o nível no passo Destino.</p>;
+  }
+  return (
+    <>
+      <h2 className="nf-h" style={{ marginTop: 18 }}>Subclasse</h2>
+      <p className="muted small" style={{ marginTop: 0 }}>Escolha um caminho para {CLASSES[s.classe].nome}. As evoluções chegam nos níveis 3, 6, 10 e 14.</p>
+      <div className="nf-grid">
+        {list.map(([id, sc]) => (
+          <button key={id} className={`nf-card ${s.subclasse === id ? "on" : ""}`} onClick={() => {
+            const next = s.subclasse === id ? "" : id;
+            // ficha que já tinha subclasse: mudar (ou tirar) pede confirmação
+            if (original && next !== original && !confirm(next ? `Trocar a subclasse para ${list.find(([k]) => k === next)?.[1].nome}? As evoluções da antiga saem da ficha.` : "Tirar a subclasse desta ficha?")) return;
+            up({ subclasse: next });
+          }}>
+            <span className="nf-tag">{sc.habilidades.length} evoluções</span>
+            <b>{sc.nome}</b>
+            <small>{sc.resumo}</small>
+          </button>
+        ))}
+      </div>
+      {cur && (
+        <div className="nf-detail">
+          <h3>{cur.nome}</h3>
+          <p className="nf-span muted" style={{ margin: 0, fontStyle: "italic" }}>{cur.resumo}</p>
+          <div className="nf-span"><AbilityList list={cur.habilidades} nivel={s.nivel} /></div>
         </div>
       )}
     </>
@@ -624,13 +671,13 @@ function Area({ label, value, onChange, placeholder, rows = 4 }: { label: string
 function Preview({ s, d, warnings }: { s: NfState; d: Derived; warnings: string[] }) {
   const race = RACES[s.raca];
   const cls = CLASSES[s.classe];
-  const abilities = useMemo(() => classAbilities(s.classe, s.nivel).length, [s.classe, s.nivel]);
+  const abilities = useMemo(() => classAbilities(s.classe, s.nivel, s.subclasse).length, [s.classe, s.nivel, s.subclasse]);
   return (
     <aside className="nf-preview">
       <div className="nf-portrait" style={s.avatar ? { backgroundImage: `url("${s.avatar}")` } : undefined}>{!s.avatar && initialsOf(s.nome || "?")}</div>
       <div>
         <h2 className="nf-name">{s.nome || "Sem nome"}</h2>
-        <div className="muted small">{[race?.nome, cls?.nome, `Nível ${s.nivel}`].filter(Boolean).join(" · ")}</div>
+        <div className="muted small">{[race?.nome, cls?.nome, activeSubclass(s)?.nome, `Nível ${s.nivel}`].filter(Boolean).join(" · ")}</div>
         {s.origem && <div className="small nf-moonlit">{originLabel(s)}</div>}
         {s.nacao && <div className="small muted">{nationLabel(s.nacao, s.faccao, s.faccaoOutra)}</div>}
       </div>

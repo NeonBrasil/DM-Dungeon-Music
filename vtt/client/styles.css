@@ -657,6 +657,7 @@ button.nf-chip { cursor: pointer; }
 /* nação sem nome impresso no mapa (ex.: Nexum): o nome vem escrito por cima */
 .nf-pin.named { color: #e9e2ff; font-family: var(--serif); font-size: clamp(11px, 1.6vw, 20px); letter-spacing: 1px; text-shadow: 0 0 6px #000, 0 0 12px #000, 0 2px 3px #000; }
 .nf-pin.on { border-color: var(--accent); background: rgba(201, 182, 255, 0.2); box-shadow: 0 0 24px rgba(201, 182, 255, 0.7); }
+.nf-pin-mark { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%); font-size: 14px; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 8px #000; pointer-events: none; }
 .nf-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 13.5px; }
 .nf-dl dt { color: var(--accent); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding-top: 2px; }
 .nf-dl dd { margin: 0; }

@@ -20,6 +20,12 @@ import {
 import { applyMode, expand, fieldIndex, opExpr } from "../shared/sheet.ts";
 // modelos de ficha prontos: dados puros, os mesmos do cliente
 import { findTemplate } from "../client/sheets/templates.ts";
+import {
+  cozinhar, FAIXA_NOME, gastarDespensa, guardarPrato, guardarReceita, INGREDIENTES, MAX_ITENS, RECEITAS, receitasSabidas, tempoDe, utensiliosDe,
+} from "../shared/culinaria.ts";
+import { forjar, PROJETOS } from "../shared/oficina.ts";
+import { aplicarCompra, estoqueDe, itemNaNacao, LUGARES, precoNaNacao } from "../shared/lugares.ts";
+import { NATIONS } from "../client/nightfall/world.ts";
 import { blockingSegments, crossesWall } from "../shared/vision.ts";
 import type { CampaignFile } from "./store.ts";
 
@@ -252,6 +258,10 @@ export class Room {
       case "attack": return this.attack(client, msg);
       case "consume": return this.consume(client, msg);
       case "scar": return this.scar(client, msg);
+      case "cook": return this.cook(client, msg);
+      case "serve": return this.serve(client, msg);
+      case "forge": return this.forge(client, msg);
+      case "buy": return this.buy(client, msg);
       case "deck": return this.deckOp(client, msg);
       case "ping":
       case "ruler": {
@@ -820,6 +830,131 @@ export class Room {
       if (err instanceof DiceError) throw new Error(`Efeito inválido em ${name}: ${err.message}`);
       throw err;
     }
+  }
+
+  /**
+   * Culinária (Nightfall). Fora de combate o prato sai na hora. Em combate, o personagem usa o turno para pôr a panela
+   * no fogo, os ingredientes são gastos e o prato só fica pronto depois de algumas rodadas (cada receita tem o seu tempo,
+   * mistura sem receita leva o tempo genérico); aí ele usa "serve", o d20 rola e as porções vão para os consumíveis.
+   */
+  private cook(client: Client, msg: Extract<C2S, { t: "cook" }>) {
+    const ch = this.c.characters[String(msg.characterId)];
+    if (!ch) return;
+    if (!this.controls(client, ch.controlledBy)) throw new Error("Essa ficha não é sua.");
+    const t = findTemplate(ch.template, this.c.templates);
+    if (fieldIndex(t).get("ingredientes")?.type !== "list") throw new Error(`A ficha de ${ch.name} não tem culinária.`);
+    if (ch.data.cozinhando) throw new Error(`${ch.name} já tem um prato no fogo: sirva-o antes de começar outro.`);
+    const itens: Record<string, number> = {};
+    for (const [id, n] of Object.entries(msg.itens && typeof msg.itens === "object" ? msg.itens : {})) {
+      const q = Math.trunc(Number(n));
+      if (INGREDIENTES[id] && q > 0) itens[id] = Math.min(q, MAX_ITENS + 1);
+    }
+    const receita = msg.receita && RECEITAS[msg.receita] ? msg.receita : undefined;
+    const turns = this.settings.turns;
+    if (!turns.open) return this.plate(client, ch, t, itens, receita, true, !!msg.secret);
+
+    // em combate: só na sua vez, gasta o turno; confere tudo antes de gastar a despensa
+    const cozinheiro = ch.data.nf_classe === "cozinheiro";
+    const utensilios = utensiliosDe(ch.data.utensilios);
+    const self = this.fighter({ characterId: ch.id })!;
+    if (client.role !== "gm") {
+      const turn = this.turnError(self);
+      if (turn) throw new Error(`${turn} Cozinhar em combate gasta o turno.`);
+      const spent = this.spentError(self);
+      if (spent) throw new Error(spent);
+    }
+    cozinhar({ itens, receita, cozinheiro, bonus: 0, sabe: receitasSabidas(ch.data.receitas), utensilios, d20: 10 }); // só confere (lança Error)
+    ch.data.ingredientes = gastarDespensa(ch.data.ingredientes, itens);
+    const rodadas = tempoDe(receita, cozinheiro, utensilios);
+    const nome = receita ? RECEITAS[receita].nome : "uma mistura";
+    ch.data.cozinhando = { itens, ...(receita ? { receita } : {}), nome, rodadas, inicio: turns.round, pronto: turns.round + rodadas };
+    const entry = turns.entries[turns.current];
+    if (entry && !this.turnError(self)) turns.spent = { at: `${turns.round}:${entry.id}`, what: `cozinhando ${nome}` };
+    this.push("characters", ch.id);
+    this.push("settings", "main");
+    this.post({ ...this.identity(client, ch.id), kind: "system", text: `${ch.name} pôs ${nome} no fogo em pleno combate: fica pronto em ${rodadas} rodada${rodadas > 1 ? "s" : ""} (rodada ${turns.round + rodadas}).` });
+  }
+
+  /** Serve o prato que estava no fogo: em combate só quando passaram as rodadas; fora de combate, na hora. */
+  private serve(client: Client, msg: Extract<C2S, { t: "serve" }>) {
+    const ch = this.c.characters[String(msg.characterId)];
+    if (!ch) return;
+    if (!this.controls(client, ch.controlledBy)) throw new Error("Essa ficha não é sua.");
+    const t = findTemplate(ch.template, this.c.templates);
+    const f = ch.data.cozinhando as { itens: Record<string, number>; receita?: string; nome: string; inicio: number; pronto: number } | undefined;
+    if (!f) throw new Error(`${ch.name} não tem nada no fogo.`);
+    const turns = this.settings.turns;
+    // rodada menor que a do início = o mestre recomeçou a contagem: o prato já passou o tempo
+    if (turns.open && turns.round >= f.inicio && turns.round < f.pronto) {
+      const falta = f.pronto - turns.round;
+      throw new Error(`${f.nome} ainda não está pronto: faltam ${falta} rodada${falta > 1 ? "s" : ""}.`);
+    }
+    this.plate(client, ch, t, f.itens, f.receita, false, !!msg.secret);
+    delete ch.data.cozinhando;
+    this.push("characters", ch.id);
+  }
+
+  /** Rola o d20 da panela, faz o prato e guarda as porções; `gastar` tira os ingredientes da despensa (o que já foi gasto no fogo não). */
+  private plate(client: Client, ch: Colls["characters"][string], t: ReturnType<typeof findTemplate>, itens: Record<string, number>, receita: string | undefined, gastar: boolean, secret: boolean) {
+    const cozinheiro = ch.data.nf_classe === "cozinheiro";
+    const bonus = cozinheiro ? Math.round(roll(expand(t, ch.data, "@{sab_mod} + @{bt}"), rng).total) : 0;
+    const d20 = roll("1d20", rng);
+    const utensilios = utensiliosDe(ch.data.utensilios);
+    const prato = cozinhar({ itens, receita, cozinheiro, bonus, sabe: receitasSabidas(ch.data.receitas), utensilios, d20: d20.total });
+    if (gastar) ch.data.ingredientes = gastarDespensa(ch.data.ingredientes, itens);
+    ch.data.consumiveis = guardarPrato(ch.data.consumiveis, prato);
+    if (prato.aprendeu) ch.data.receitas = guardarReceita(ch.data.receitas, prato.aprendeu);
+    this.push("characters", ch.id);
+    const quem = cozinheiro ? ` (Cozinheiro +${bonus})` : "";
+    const como = prato.como === "receita" ? "pela receita" : prato.como === "sorte" ? "mistura certa, por sorte" : "improvisando";
+    const final = prato.faixa === "ruim" ? "saiu ruim: sem cura" : `${FAIXA_NOME[prato.faixa]}: ${prato.efeito} PV por porção`;
+    this.post({
+      ...this.identity(client, ch.id), kind: "roll", roll: d20, whisper: secret ? ["gm"] : undefined,
+      label: `${ch.name} cozinhou ${prato.nome} ${como}${quem} · total ${prato.total} → ${final} · ${prato.porcoes} porç${prato.porcoes > 1 ? "ões" : "ão"}${prato.extra ? ` (${prato.extra})` : ""}${prato.notas.length ? ` — ${prato.notas.join(" ")}` : ""}`,
+    });
+  }
+
+  /** Compra (Nightfall): o lugar tem de estar aberto na página; o preço é o da nação; sem PO ou sem como guardar, nada muda. */
+  private buy(client: Client, msg: Extract<C2S, { t: "buy" }>) {
+    const ch = this.c.characters[String(msg.characterId)];
+    if (!ch) return;
+    if (!this.controls(client, ch.controlledBy)) throw new Error("Essa ficha não é sua.");
+    const t = findTemplate(ch.template, this.c.templates);
+    if (fieldIndex(t).get("po")?.type !== "number") throw new Error(`A ficha de ${ch.name} não tem dinheiro (PO).`);
+    const page = this.c.pages[String(msg.pageId)];
+    if (!page?.regiao) throw new Error("Esta página não tem região: não há onde comprar.");
+    if (!page.lugares?.includes(String(msg.lugar)) || !LUGARES[String(msg.lugar)]) throw new Error("Essa loja não está aberta aqui.");
+    const e = itemNaNacao(String(msg.lugar), String(msg.item), page.regiao);
+    if (!e) throw new Error(estoqueDe(String(msg.lugar), String(msg.item)) ? "Esse item só se vende em outra nação." : "Item desconhecido.");
+    const preco = precoNaNacao(e, page.regiao);
+    if (preco === null) throw new Error(`${e.nome} está em falta nesta nação.`);
+    const po = Number(ch.data.po) || 0;
+    if (po < preco) throw new Error(`${e.nome} custa ${preco} PO e ${ch.name} tem ${po}.`);
+    Object.assign(ch.data, aplicarCompra(ch.data, e, page.regiao, NATIONS[page.regiao]?.nome ?? ""), { po: po - preco });
+    this.push("characters", ch.id);
+    this.post({ ...this.identity(client, ch.id), kind: "system", text: `${ch.name} comprou ${e.nome} por ${preco} PO (${LUGARES[String(msg.lugar)].nome}, ${NATIONS[page.regiao]?.nome ?? page.regiao}). Restam ${po - preco} PO.` });
+  }
+
+  /** Oficina (Nightfall): precisa do plano e das peças; gasta as peças e põe a arma (ou o item) na ficha. Só fora de combate. */
+  private forge(client: Client, msg: Extract<C2S, { t: "forge" }>) {
+    const ch = this.c.characters[String(msg.characterId)];
+    if (!ch) return;
+    if (!this.controls(client, ch.controlledBy)) throw new Error("Essa ficha não é sua.");
+    const t = findTemplate(ch.template, this.c.templates);
+    if (fieldIndex(t).get("pecas")?.type !== "list" || fieldIndex(t).get("attacks")?.type !== "list") throw new Error(`A ficha de ${ch.name} não tem oficina.`);
+    if (this.settings.turns.open) throw new Error("Não dá para forjar no meio da luta: termine o combate antes.");
+    const projeto = PROJETOS[String(msg.projeto)];
+    if (!projeto) throw new Error("Projeto desconhecido.");
+    const { pecas, arma, item } = forjar(ch.data.pecas, ch.data.planos, String(msg.projeto));
+    ch.data.pecas = pecas;
+    if (arma) ch.data.attacks = [...(Array.isArray(ch.data.attacks) ? ch.data.attacks : []), arma];
+    if (item) {
+      const prev = String(ch.data.inventario ?? "").trimEnd();
+      const line = `• ${item.nome} — ${item.texto}`;
+      ch.data.inventario = prev ? `${prev}\n${line}` : line;
+    }
+    this.push("characters", ch.id);
+    this.post({ ...this.identity(client, ch.id), kind: "system", text: `${ch.name} forjou ${projeto.nome}${arma ? ` (${arma.alcance}${Number(arma.qtd) ? `, ${arma.qtd} cargas` : ""}) e já está na lista de ataques` : " e guardou no inventário"}.` });
   }
 
   /**
